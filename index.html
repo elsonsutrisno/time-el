@@ -88,6 +88,7 @@
         }
 
         header {
+            position: relative;
             padding: 26px 0;
             border-bottom: 1px solid var(--line);
             display: flex;
@@ -96,11 +97,28 @@
             gap: 20px;
         }
 
+        .time-menu {
+            position: relative;
+            z-index: 2;
+        }
+
         .logo {
+            display: block;
             font-size: 19px;
             font-weight: 700;
             letter-spacing: .17em;
             white-space: nowrap;
+            cursor: pointer;
+            list-style: none;
+        }
+
+        .logo::-webkit-details-marker {
+            display: none;
+        }
+
+        .time-menu>.logo:focus-visible {
+            border-radius: 2px;
+            box-shadow: 0 0 0 3px rgba(228, 92, 66, .18);
         }
 
         .logo span {
@@ -109,8 +127,138 @@
 
         .header-note {
             color: var(--muted);
+            font-size: 11px;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+        }
+
+        .time-nav {
+            position: absolute;
+            top: calc(100% + 15px);
+            left: 0;
+            z-index: 3;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 5px;
+            width: max-content;
+            min-width: 190px;
+            padding: 8px;
+            border: 1px solid var(--line);
+            background: #fff;
+            box-shadow: 0 12px 30px rgba(32, 33, 36, .12);
+        }
+
+        .time-menu:not([open])>.time-nav {
+            display: none;
+        }
+
+        .time-nav a {
+            display: inline-flex;
+            align-items: center;
+            min-height: 40px;
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid transparent;
+            border-radius: 999px;
+            color: var(--muted);
             font-size: 12px;
+            font-weight: 600;
+            letter-spacing: .02em;
+            text-decoration: none;
+            white-space: nowrap;
+            transition:
+                color .18s ease,
+                background-color .18s ease,
+                border-color .18s ease,
+                transform .18s ease;
+        }
+
+        .time-nav .nav-alarm {
+            color: #a94331;
+            border-color: #f1d0c9;
+        }
+
+        .time-nav .nav-alarm:hover {
+            color: #8f3526;
+            background: #fdf6f5;
+            border-color: var(--accent);
+        }
+
+        .time-nav .nav-core-fighter {
+            padding-left: 9px;
+            border-left: 4px solid #1d4ed8;
+            border-radius: 0;
+            color: #1e3a8a;
+            background: #f4f5f7;
+            font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
             letter-spacing: .04em;
+        }
+
+        .time-nav .nav-core-fighter::before {
+            width: 6px;
+            height: 6px;
+            margin-right: 7px;
+            background: #facc15;
+            content: "";
+        }
+
+        .time-nav .nav-core-fighter:hover {
+            color: #1e3a8a;
+            background: #e2e8f0;
+            border-color: #1d4ed8;
+        }
+
+        .time-nav .nav-rx78-hud {
+            position: relative;
+            padding-left: 21px;
+            border-color: #0055a4;
+            border-radius: 0;
+            color: #0055a4;
+            background: #f8f9fa;
+            font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+            letter-spacing: .03em;
+        }
+
+        .time-nav .nav-rx78-hud::before {
+            position: absolute;
+            left: 8px;
+            width: 6px;
+            height: 6px;
+            background: #f5b800;
+            content: "";
+        }
+
+        .time-nav .nav-rx78-hud::after {
+            position: absolute;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            height: 2px;
+            background: linear-gradient(to right, #0055a4 0 50%, #d9232e 50% 100%);
+            content: "";
+        }
+
+        .time-nav .nav-rx78-hud:hover {
+            color: #0055a4;
+            background: #edf2f7;
+            border-color: #0055a4;
+        }
+
+        .time-nav a:hover {
+            color: var(--ink);
+            background: var(--soft);
+            border-color: var(--line);
+            transform: translateY(-1px);
+        }
+
+        .time-nav a:active {
+            transform: translateY(0);
+        }
+
+        .time-nav a:focus-visible {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(228, 92, 66, .12);
         }
 
         main {
@@ -965,12 +1113,6 @@
                 padding: 20px 0;
             }
 
-            .header-note {
-                max-width: 145px;
-                text-align: right;
-                line-height: 1.5;
-            }
-
             main {
                 padding: 45px 0;
             }
@@ -1137,7 +1279,16 @@
     <section class="screen clock-screen" id="clockScreen">
         <div class="page">
             <header>
-                <div class="logo">TIME/<span>EL</span></div>
+                <details class="time-menu">
+                    <summary class="logo" aria-label="Open time experiences">TIME<span>/EL</span></summary>
+                    <nav class="time-nav" aria-label="Time experiences">
+                        <a class="nav-alarm" href="./pages/alarm-el.html">ALARM/EL</a>
+                        <a class="nav-core-fighter" href="./pages/core-fighter.html">Core Fighter</a>
+                        <a class="nav-rx78-hud" href="./pages/rx78-2-time-hud.html"
+                            aria-label="RX-78-2 Core Block Chrono HUD">RX-78-2 HUD</a>
+                    </nav>
+                </details>
+
                 <div class="header-note">A study of time and wisdom.</div>
             </header>
 

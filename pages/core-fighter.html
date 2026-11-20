@@ -1,0 +1,1608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FF-X7 CORE FIGHTER // CORE SYNC CLOCK</title>
+    <!-- Crisp Geometric & Technical Monospace Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        /* =====================================================================
+           RX-78-2 / FF-X7 CORE FIGHTER DESIGN TOKENS (ZERO BORDER RADIUS)
+           ===================================================================== */
+        :root {
+            --efsf-white: #F4F5F7;
+            --efsf-panel: #E2E8F0;
+            --cobalt-blue: #1D4ED8;
+            --cobalt-deep: #1E3A8A;
+            --beam-red: #DC2626;
+            --vfin-yellow: #FACC15;
+            --tactical-slate: #0F172A;
+            --slate-muted: #475569;
+            --plasma-cyan: #38BDF8;
+
+            --ease-snap: cubic-bezier(0.1, 0.98, 0.2, 1);
+            --ease-retract: cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        *, *::before, *::after {
+            border-radius: 0px !important;
+            box-sizing: border-box;
+            user-select: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-color: var(--efsf-white);
+            color: var(--tactical-slate);
+            font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+        }
+
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Technical Blueprint Grid Background */
+        .blueprint-grid {
+            background-image:
+                linear-gradient(to right, rgba(15, 23, 42, 0.05) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(15, 23, 42, 0.05) 1px, transparent 1px),
+                linear-gradient(to right, rgba(29, 78, 216, 0.04) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(29, 78, 216, 0.04) 1px, transparent 1px);
+            background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
+        }
+
+        /* =====================================================================
+           WARP / PHASE-SHIFT OVERLAYS (BLINK & BLINK BACK)
+           ===================================================================== */
+        #warp-flash-layer {
+            position: fixed;
+            inset: 0;
+            background: #FFFFFF;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 60;
+        }
+
+        #warp-tint-layer {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at center, rgba(56, 189, 248, 0.12) 0%, rgba(29, 78, 216, 0.28) 70%, rgba(15, 23, 42, 0.55) 100%);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 14;
+            transition: opacity 0.25s ease;
+        }
+
+        body.state-warping #warp-tint-layer {
+            opacity: 1;
+        }
+
+        /* Blink & Blink Back Keyframes */
+        @keyframes dimensionalBlinkSequence {
+            0%   { opacity: 0; background: #FFFFFF; }
+            12%  { opacity: 1; background: #FFFFFF; }
+            24%  { opacity: 0; background: #1D4ED8; }
+            38%  { opacity: 0.92; background: #1D4ED8; }
+            50%  { opacity: 0; background: #FFFFFF; }
+            64%  { opacity: 1; background: #FFFFFF; }
+            78%  { opacity: 0.15; background: #FACC15; }
+            100% { opacity: 0; background: #FFFFFF; }
+        }
+
+        body.state-blinking #warp-flash-layer {
+            animation: dimensionalBlinkSequence 0.65s steps(2, end) forwards;
+        }
+
+        /* Stage Phase Blinking of the Fighter & Clock during Re-entry */
+        @keyframes entityBlinkBack {
+            0%   { opacity: 1; filter: brightness(1); }
+            15%  { opacity: 0; filter: brightness(3); }
+            30%  { opacity: 0.85; filter: brightness(1.8) hue-rotate(-15deg); }
+            48%  { opacity: 0; filter: brightness(4); }
+            65%  { opacity: 1; filter: brightness(2.2); }
+            82%  { opacity: 0.25; filter: brightness(1.5); }
+            100% { opacity: 1; filter: brightness(1); }
+        }
+
+        body.state-blinking #stage-assembly {
+            animation: entityBlinkBack 0.65s linear forwards;
+        }
+
+        /* =====================================================================
+           CANVAS FOR THRUSTER STREAKS & HYPERSPACE WARP LINES
+           ===================================================================== */
+        #fx-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        /* =====================================================================
+           HORIZONTAL MECHA HUD SHUTTERS (PERIODIC CENTER-LOCK SWIPE)
+           ===================================================================== */
+        .hud-shutter {
+            position: fixed;
+            top: 50%;
+            width: 48vw;
+            height: 260px;
+            pointer-events: none;
+            z-index: 18;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.55s var(--ease-retract);
+            will-change: transform;
+        }
+
+        .hud-shutter.left {
+            left: 0;
+            transform: translateY(-50%) translateX(-105%);
+        }
+
+        .hud-shutter.right {
+            right: 0;
+            transform: translateY(-50%) translateX(105%);
+        }
+
+        /* Periodic Center-Lock Snap */
+        body.sync-locked .hud-shutter.left {
+            transform: translateY(-50%) translateX(-22%);
+            transition: transform 0.22s var(--ease-snap);
+        }
+
+        body.sync-locked .hud-shutter.right {
+            transform: translateY(-50%) translateX(22%);
+            transition: transform 0.22s var(--ease-snap);
+        }
+
+        /* Charging Compression */
+        body.state-charging .hud-shutter.left {
+            transform: translateY(-50%) translateX(-45%);
+            transition: transform 0.4s ease-out;
+        }
+
+        body.state-charging .hud-shutter.right {
+            transform: translateY(-50%) translateX(45%);
+            transition: transform 0.4s ease-out;
+        }
+
+        /* Keep horizontal shutters hidden off-screen during vertical hyperspace warp */
+        body.state-warping .hud-shutter.left {
+            transform: translateY(-50%) translateX(-105%);
+            transition: transform 0.16s var(--ease-snap);
+        }
+
+        body.state-warping .hud-shutter.right {
+            transform: translateY(-50%) translateX(105%);
+            transition: transform 0.16s var(--ease-snap);
+        }
+
+        .shutter-bar-blue { height: 4px; background: var(--cobalt-blue); width: 100%; }
+        .shutter-bar-red { height: 6px; background: var(--beam-red); width: 85%; }
+        .shutter-bar-yellow { height: 3px; background: var(--vfin-yellow); width: 70%; }
+        .shutter-bar-slate { height: 2px; background: var(--tactical-slate); width: 95%; }
+
+        /* =====================================================================
+           HEADER & FOOTER CHROME
+           ===================================================================== */
+        .hud-header {
+            width: 100%;
+            z-index: 30;
+            background: var(--cobalt-blue);
+            color: #FFFFFF;
+            border-bottom: 4px solid var(--tactical-slate);
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .header-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.65rem 1.5rem;
+            gap: 1rem;
+        }
+
+        .header-trim {
+            display: flex;
+            width: 100%;
+            height: 6px;
+        }
+
+        .hud-footer {
+            width: 100%;
+            z-index: 30;
+            background: var(--tactical-slate);
+            color: var(--efsf-white);
+            border-top: 4px solid var(--beam-red);
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .footer-inner {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.65rem 1.5rem;
+            gap: 0.75rem;
+        }
+
+        body.focus-mode .hud-header {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(-100%);
+        }
+
+        body.focus-mode .hud-footer {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(100%);
+        }
+
+        body.focus-mode .hide-in-focus {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* =====================================================================
+           CENTER STAGE: FF-X7 CORE FIGHTER & DIGITAL CLOCK ASSEMBLY
+           ===================================================================== */
+        #main-stage {
+            flex: 1;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            position: relative;
+            z-index: 25;
+            cursor: pointer;
+        }
+
+        #stage-assembly {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            max-width: 780px;
+            position: relative;
+            will-change: transform, filter;
+        }
+
+        /* --- FF-X7 Core Fighter Motion & Thruster States --- */
+        #core-fighter-wrap {
+            position: relative;
+            width: 100%;
+            max-width: 340px;
+            margin-bottom: 0.5rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: transform 0.45s var(--ease-retract);
+            will-change: transform;
+        }
+
+        #core-fighter-svg {
+            width: 100%;
+            height: auto;
+            overflow: visible;
+        }
+
+        /* Thruster Plasma Exhaust Cones */
+        .thruster-plume {
+            transform-origin: center top;
+            transition: transform 0.2s ease, opacity 0.2s ease;
+        }
+
+        .canopy-glint {
+            transition: fill 0.25s ease, opacity 0.25s ease;
+        }
+
+        /* --- Core Block Docking Transformation Kinematics --- */
+        .cf-part {
+            transition: transform 0.42s var(--ease-snap), opacity 0.3s ease;
+            will-change: transform;
+        }
+
+        #cf-nose-assembly {
+            transform-origin: 180px 80px;
+        }
+
+        #cf-wing-left {
+            transform-origin: 146px 156px;
+        }
+
+        #cf-wing-right {
+            transform-origin: 214px 156px;
+        }
+
+        #cf-intake-left {
+            transform-origin: 148px 150px;
+        }
+
+        #cf-intake-right {
+            transform-origin: 212px 150px;
+        }
+
+        #cf-dorsal-fin {
+            transform-origin: 180px 168px;
+        }
+
+        /* Engaged Core Block Mode (Manual [C] Toggle or High-Speed Warp Compression) */
+        body.core-block-mode #cf-nose-assembly,
+        body.state-warping #cf-nose-assembly {
+            transform: translateY(34px) scaleY(0.72);
+        }
+
+        body.core-block-mode #cf-wing-left,
+        body.state-warping #cf-wing-left {
+            transform: translateX(30px) scaleX(0.38);
+        }
+
+        body.core-block-mode #cf-wing-right,
+        body.state-warping #cf-wing-right {
+            transform: translateX(-30px) scaleX(0.38);
+        }
+
+        body.core-block-mode #cf-intake-left,
+        body.state-warping #cf-intake-left {
+            transform: translateX(6px);
+        }
+
+        body.core-block-mode #cf-intake-right,
+        body.state-warping #cf-intake-right {
+            transform: translateX(-6px);
+        }
+
+        body.core-block-mode #cf-dorsal-fin,
+        body.state-warping #cf-dorsal-fin {
+            transform: translateY(-10px) scaleY(0.82);
+        }
+
+        body.core-block-mode #core-fighter-wrap {
+            transform: scale(0.95);
+        }
+
+        /* State: Periodic Center Lock */
+        body.sync-locked #core-fighter-wrap {
+            transform: translateY(-4px) scale(1.03);
+            transition: transform 0.2s var(--ease-snap);
+        }
+
+        body.sync-locked .thruster-plume {
+            transform: scaleY(1.45);
+        }
+
+        /* State: Holding Enter (Warp Charge / Spooling) */
+        @keyframes spoolVibrate {
+            0%   { transform: translate(0px, 14px) scale(0.96); }
+            25%  { transform: translate(-2px, 15px) scale(0.96); }
+            50%  { transform: translate(2px, 13px) scale(0.96); }
+            75%  { transform: translate(-1.5px, 15px) scale(0.96); }
+            100% { transform: translate(1.5px, 14px) scale(0.96); }
+        }
+
+        body.state-charging #core-fighter-wrap {
+            animation: spoolVibrate 0.06s infinite linear;
+        }
+
+        body.state-charging .thruster-plume {
+            transform: scaleY(2.1) scaleX(1.3);
+            filter: drop-shadow(0 8px 12px rgba(56, 189, 248, 0.9));
+        }
+
+        body.state-charging .canopy-glint {
+            fill: #FACC15;
+            opacity: 0.95;
+        }
+
+        /* State: Released Enter (3-Second Hyperspace Warp) */
+        @keyframes warpCruise {
+            0%   { transform: translateY(14px) scaleY(1.0); }
+            12%  { transform: translateY(-28px) scaleY(1.24) scaleX(0.92); }
+            50%  { transform: translateY(-22px) scaleY(1.18) scaleX(0.94); }
+            85%  { transform: translateY(-18px) scaleY(1.15) scaleX(0.95); }
+            100% { transform: translateY(0px) scaleY(1) scaleX(1); }
+        }
+
+        body.state-warping #core-fighter-wrap {
+            animation: warpCruise 3s var(--ease-snap) forwards;
+        }
+
+        body.state-warping .thruster-plume {
+            transform: scaleY(3.4) scaleX(1.5);
+            filter: drop-shadow(0 12px 20px rgba(29, 78, 216, 0.95));
+        }
+
+        /* --- Digital Clock Housing & Horizontal Swipe Animation --- */
+        #clock-housing {
+            position: relative;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.92);
+            border: 3px solid var(--tactical-slate);
+            padding: 1rem 1.5rem;
+            box-shadow: 8px 8px 0px var(--tactical-slate);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.3s ease;
+        }
+
+        /* Periodic Horizontal Speed-Swipe into Dead-Center */
+        @keyframes clockHorizontalLock {
+            0% {
+                transform: translateX(-24vw) scaleX(1.18);
+                filter: blur(3px);
+            }
+            38% {
+                transform: translateX(2vw) scaleX(0.97);
+                filter: blur(0px);
+            }
+            100% {
+                transform: translateX(0) scaleX(1);
+                filter: blur(0px);
+            }
+        }
+
+        .anim-clock-swipe {
+            animation: clockHorizontalLock 0.32s var(--ease-snap) forwards;
+        }
+
+        /* Warp Charge Tension on Clock */
+        body.state-charging #clock-housing {
+            border-color: var(--beam-red);
+            box-shadow: 0px 0px 0px 3px var(--vfin-yellow), 10px 10px 0px var(--beam-red);
+            transform: scale(0.985);
+        }
+
+        /* Active Hyperspace Warp Stretch on Clock */
+        @keyframes clockWarpStretch {
+            0%   { transform: scaleX(1.35) scaleY(0.88); filter: blur(4px); border-color: var(--cobalt-blue); }
+            15%  { transform: scaleX(1.04) scaleY(0.98); filter: blur(1px); border-color: var(--cobalt-blue); }
+            85%  { transform: scaleX(1.02) scaleY(0.99); filter: blur(0.5px); border-color: var(--cobalt-blue); }
+            100% { transform: scaleX(1) scaleY(1); filter: blur(0px); border-color: var(--tactical-slate); }
+        }
+
+        body.state-warping #clock-housing {
+            animation: clockWarpStretch 3s var(--ease-snap) forwards;
+            box-shadow: 0px 0px 28px rgba(29, 78, 216, 0.45);
+        }
+
+        /* Corner Reticle Brackets */
+        .reticle {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-color: var(--tactical-slate);
+            border-style: solid;
+            opacity: 0.4;
+            transition: all 0.35s var(--ease-retract);
+            pointer-events: none;
+        }
+
+        .reticle.tl { top: -14px; left: -14px; border-width: 3px 0 0 3px; }
+        .reticle.tr { top: -14px; right: -14px; border-width: 3px 3px 0 0; }
+        .reticle.bl { bottom: -14px; left: -14px; border-width: 0 0 3px 3px; }
+        .reticle.br { bottom: -14px; right: -14px; border-width: 0 3px 3px 0; }
+
+        body.sync-locked .reticle,
+        body.state-warping .reticle {
+            opacity: 1;
+            border-color: var(--beam-red);
+            transition: all 0.16s var(--ease-snap);
+        }
+
+        body.sync-locked .reticle.tl, body.state-warping .reticle.tl { top: -6px; left: -6px; }
+        body.sync-locked .reticle.tr, body.state-warping .reticle.tr { top: -6px; right: -6px; }
+        body.sync-locked .reticle.bl, body.state-warping .reticle.bl { bottom: -6px; left: -6px; }
+        body.sync-locked .reticle.br, body.state-warping .reticle.br { bottom: -6px; right: -6px; }
+
+        /* Time Digits Layout */
+        .time-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: center;
+            gap: 0.25rem;
+            line-height: 1;
+        }
+
+        .digit-main {
+            font-size: clamp(3.2rem, 11vw, 7.2rem);
+            font-weight: 800;
+            letter-spacing: -0.04em;
+            color: var(--tactical-slate);
+        }
+
+        .digit-sec {
+            color: var(--cobalt-blue);
+        }
+
+        .digit-colon {
+            font-size: clamp(2.6rem, 9vw, 6rem);
+            font-weight: 800;
+            color: var(--beam-red);
+        }
+
+        .sub-stack {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-self: stretch;
+            margin-left: 0.65rem;
+            padding: 0.25rem 0;
+            text-align: left;
+        }
+
+        .badge-ampm {
+            display: inline-block;
+            background: var(--tactical-slate);
+            color: var(--vfin-yellow);
+            border: 1.5px solid var(--tactical-slate);
+            font-size: clamp(0.72rem, 1.8vw, 0.95rem);
+            font-weight: 800;
+            letter-spacing: 0.12em;
+            padding: 2px 6px;
+            text-align: center;
+            min-width: 3.1em;
+        }
+
+        .badge-ampm.is-24h {
+            background: var(--efsf-panel);
+            color: var(--slate-muted);
+            border-color: var(--slate-muted);
+        }
+
+        .digit-ms {
+            font-size: clamp(1.15rem, 3.2vw, 1.95rem);
+            font-weight: 800;
+            color: var(--beam-red);
+            line-height: 1;
+        }
+
+        /* Progress & Warp Charge Track */
+        .telemetry-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            color: var(--slate-muted);
+            margin-top: 0.75rem;
+            margin-bottom: 0.35rem;
+        }
+
+        .bar-track {
+            width: 100%;
+            height: 8px;
+            background: var(--efsf-panel);
+            border: 1.5px solid var(--tactical-slate);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .bar-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--cobalt-blue);
+            transition: background-color 0.15s ease;
+        }
+
+        body.state-charging .bar-fill {
+            background: var(--vfin-yellow);
+        }
+
+        body.state-warping .bar-fill {
+            background: var(--beam-red);
+        }
+
+        /* Buttons */
+        .btn-hud {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            padding: 0.45rem 0.75rem;
+            border: 2px solid #475569;
+            background: #1E293B;
+            color: #F8FAFC;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+        }
+
+        .btn-hud:hover {
+            background: #334155;
+            border-color: #94A3B8;
+        }
+
+        .btn-hud:active {
+            transform: translateY(1px);
+        }
+
+        .btn-hud.active {
+            background: var(--cobalt-blue);
+            border-color: #60A5FA;
+            color: #FFFFFF;
+        }
+
+        .btn-warp {
+            background: var(--vfin-yellow);
+            color: var(--tactical-slate);
+            border-color: var(--vfin-yellow);
+            font-weight: 800;
+        }
+
+        .btn-warp:hover {
+            background: #FDE047;
+        }
+
+        .btn-focus {
+            background: var(--beam-red);
+            border-color: var(--beam-red);
+            color: #FFFFFF;
+        }
+
+        .btn-focus:hover {
+            background: #EF4444;
+        }
+
+        .btn-sound {
+            background: var(--cobalt-blue);
+            border-color: #60A5FA;
+            color: #FFFFFF;
+            min-width: 82px;
+        }
+
+        .btn-sound:hover {
+            background: #2563EB;
+        }
+
+        .btn-sound.is-muted {
+            background: #1E293B;
+            border-color: #475569;
+            color: #94A3B8;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 640px) {
+            .header-inner, .footer-inner {
+                padding: 0.5rem 0.75rem;
+            }
+            #core-fighter-wrap {
+                max-width: 240px;
+            }
+            #clock-housing {
+                padding: 0.75rem 0.85rem;
+                box-shadow: 5px 5px 0px var(--tactical-slate);
+            }
+        }
+    </style>
+</head>
+<body class="blueprint-grid">
+
+    <!-- Phase-Shift White/Cobalt Flash Layer for Blink & Blink-Back -->
+    <div id="warp-flash-layer" aria-hidden="true"></div>
+    <div id="warp-tint-layer" aria-hidden="true"></div>
+
+    <!-- High-Velocity Thruster & Hyperspace Streak Canvas -->
+    <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+    <!-- Left & Right Horizontal Mecha Shutters -->
+    <div class="hud-shutter left" aria-hidden="true">
+        <div class="shutter-bar-blue"></div>
+        <div class="shutter-bar-slate"></div>
+        <div class="shutter-bar-yellow"></div>
+        <div class="shutter-bar-red"></div>
+        <div class="shutter-bar-blue"></div>
+    </div>
+    <div class="hud-shutter right" aria-hidden="true">
+        <div class="shutter-bar-blue"></div>
+        <div class="shutter-bar-slate"></div>
+        <div class="shutter-bar-yellow"></div>
+        <div class="shutter-bar-red"></div>
+        <div class="shutter-bar-blue"></div>
+    </div>
+
+    <!-- =====================================================================
+         TOP CHEST ARMOR HEADER (COBALT BLUE + RX-78-2 TRICOLOR TRIM)
+         ===================================================================== -->
+    <header class="hud-header">
+        <div class="header-inner">
+            <div style="display:flex; align-items:center; gap:0.75rem;">
+                <div style="width:12px; height:28px; background:var(--vfin-yellow); border:2px solid var(--tactical-slate);"></div>
+                <div>
+                    <div style="font-size:0.85rem; font-weight:700; letter-spacing:0.2em;">E.F.S.F. // FF-X7 CORE FIGHTER</div>
+                    <div class="font-mono" style="font-size:0.68rem; color:#BFDBFE; letter-spacing:0.14em;">RX-78-2 CORE BLOCK CHRONO-SYSTEM</div>
+                </div>
+            </div>
+
+            <div style="display:flex; align-items:center; gap:1rem;">
+                <div class="font-mono" style="font-size:0.7rem; text-align:right; color:#DBEAFE;">
+                    <div>DRIVE: <strong id="drive-state-text" style="color:var(--vfin-yellow);">NOMINAL</strong></div>
+                    <div>SYNC COUNT: <strong id="sync-count-text" style="color:#FFFFFF;">000</strong></div>
+                </div>
+                <div id="status-pill" class="font-mono" style="padding:0.3rem 0.65rem; background:var(--tactical-slate); color:var(--vfin-yellow); border:1.5px solid var(--vfin-yellow); font-size:0.72rem; font-weight:800; letter-spacing:0.15em;">
+                    REALSPACE
+                </div>
+            </div>
+        </div>
+        <!-- Iconic RX-78-2 Tricolor Band -->
+        <div class="header-trim">
+            <div style="width:34%; background:var(--tactical-slate);"></div>
+            <div style="width:33%; background:var(--vfin-yellow);"></div>
+            <div style="width:33%; background:var(--beam-red);"></div>
+        </div>
+    </header>
+
+    <!-- =====================================================================
+         CENTER STAGE: AUTHENTIC KUNIO OKAWARA FF-X7 CORE FIGHTER + CLOCK
+         ===================================================================== -->
+    <main id="main-stage" title="Hold [ENTER] or Press & Hold here to Charge Minovsky Warp">
+        <div id="stage-assembly">
+
+            <!-- Detailed Technical SVG of the FF-X7 Core Fighter (Top-Down Dorsal View) -->
+            <div id="core-fighter-wrap">
+                <svg id="core-fighter-svg" viewBox="0 0 360 250" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Tactical Crosshair Axis Hairlines -->
+                    <line x1="180" y1="0" x2="180" y2="245" stroke="#0F172A" stroke-width="1" stroke-dasharray="4 4" stroke-opacity="0.25"/>
+                    <line x1="10" y1="158" x2="350" y2="158" stroke="#0F172A" stroke-width="1" stroke-dasharray="4 4" stroke-opacity="0.25"/>
+
+                    <!-- =========================================================
+                         TWIN REAR THRUSTER PLUMES (DYNAMICALLY SCALED ON WARP)
+                         ========================================================= -->
+                    <g id="thruster-exhaust-group">
+                        <!-- Left Main Thruster Exhaust -->
+                        <polygon class="thruster-plume" points="154,206 170,206 167,242 157,242" fill="#38BDF8" fill-opacity="0.85"/>
+                        <polygon class="thruster-plume" points="158,206 166,206 164,230 160,230" fill="#FFFFFF"/>
+                        <!-- Right Main Thruster Exhaust -->
+                        <polygon class="thruster-plume" points="190,206 206,206 203,242 193,242" fill="#38BDF8" fill-opacity="0.85"/>
+                        <polygon class="thruster-plume" points="194,206 202,206 200,230 196,230" fill="#FFFFFF"/>
+                    </g>
+
+                    <!-- =========================================================
+                         SWEPT DELTA MAIN WINGS (COBALT BLUE + BEAM RED TIPS)
+                         ========================================================= -->
+                    <!-- Left Main Delta Wing -->
+                    <g id="cf-wing-left" class="cf-part">
+                        <polygon points="146,124 68,168 68,186 144,186" fill="#1D4ED8" stroke="#0F172A" stroke-width="2.5"/>
+                        <!-- Left Wing Leading Edge White Panel & Flaps -->
+                        <polygon points="146,124 82,160 86,166 146,133" fill="#F4F5F7" stroke="#0F172A" stroke-width="1.5"/>
+                        <line x1="92" y1="181" x2="144" y2="180" stroke="#0F172A" stroke-width="1.5"/>
+                        <!-- Left Wingtip Beam Red Missile Pod / Fin -->
+                        <polygon points="68,167 57,171 57,188 68,187" fill="#DC2626" stroke="#0F172A" stroke-width="2"/>
+                        <rect x="60" y="161" width="5" height="7" fill="#FACC15" stroke="#0F172A" stroke-width="1.5"/>
+                        <text x="102" y="175" fill="#FFFFFF" font-family="JetBrains Mono, monospace" font-size="6.5" font-weight="800" letter-spacing="0.8">FF-X7</text>
+                    </g>
+
+                    <!-- Right Main Delta Wing -->
+                    <g id="cf-wing-right" class="cf-part">
+                        <polygon points="214,124 292,168 292,186 216,186" fill="#1D4ED8" stroke="#0F172A" stroke-width="2.5"/>
+                        <!-- Right Wing Leading Edge White Panel & Flaps -->
+                        <polygon points="214,124 278,160 274,166 214,133" fill="#F4F5F7" stroke="#0F172A" stroke-width="1.5"/>
+                        <line x1="268" y1="181" x2="216" y2="180" stroke="#0F172A" stroke-width="1.5"/>
+                        <!-- Right Wingtip Beam Red Missile Pod / Fin -->
+                        <polygon points="292,167 303,171 303,188 292,187" fill="#DC2626" stroke="#0F172A" stroke-width="2"/>
+                        <rect x="295" y="161" width="5" height="7" fill="#FACC15" stroke="#0F172A" stroke-width="1.5"/>
+                        <text x="234" y="175" fill="#FFFFFF" font-family="JetBrains Mono, monospace" font-size="6.5" font-weight="800" letter-spacing="0.8">E.F.S.F</text>
+                    </g>
+
+                    <!-- =========================================================
+                         SIDE AIR INTAKE PODS (WHITE HOUSING + V-FIN YELLOW VENTS)
+                         ========================================================= -->
+                    <!-- Left Intake Nacelle -->
+                    <g id="cf-intake-left" class="cf-part">
+                        <polygon points="148,110 128,118 128,186 148,192" fill="#F4F5F7" stroke="#0F172A" stroke-width="2.5"/>
+                        <!-- Left Yellow Intake Lip & Slats -->
+                        <rect x="129" y="114" width="18" height="10" fill="#FACC15" stroke="#0F172A" stroke-width="2"/>
+                        <line x1="133" y1="114" x2="133" y2="124" stroke="#0F172A" stroke-width="1.5"/>
+                        <line x1="138" y1="114" x2="138" y2="124" stroke="#0F172A" stroke-width="1.5"/>
+                        <line x1="143" y1="114" x2="143" y2="124" stroke="#0F172A" stroke-width="1.5"/>
+                        <!-- Left Red Side Stripe -->
+                        <rect x="131" y="150" width="14" height="6" fill="#DC2626"/>
+                    </g>
+
+                    <!-- Right Intake Nacelle -->
+                    <g id="cf-intake-right" class="cf-part">
+                        <polygon points="212,110 232,118 232,186 212,192" fill="#F4F5F7" stroke="#0F172A" stroke-width="2.5"/>
+                        <!-- Right Yellow Intake Lip & Slats -->
+                        <rect x="213" y="114" width="18" height="10" fill="#FACC15" stroke="#0F172A" stroke-width="2"/>
+                        <line x1="217" y1="114" x2="217" y2="124" stroke="#0F172A" stroke-width="1.5"/>
+                        <line x1="222" y1="114" x2="222" y2="124" stroke="#0F172A" stroke-width="1.5"/>
+                        <line x1="227" y1="114" x2="227" y2="124" stroke="#0F172A" stroke-width="1.5"/>
+                        <!-- Right Red Side Stripe -->
+                        <rect x="215" y="150" width="14" height="6" fill="#DC2626"/>
+                    </g>
+
+                    <!-- =========================================================
+                         RETRACTABLE NEEDLE NOSE CONE (FOLDS INTO CORE BLOCK)
+                         ========================================================= -->
+                    <g id="cf-nose-assembly" class="cf-part">
+                        <!-- Cobalt Blue Forward Nose Section -->
+                        <polygon points="173,32 187,32 196,66 164,66" fill="#1D4ED8" stroke="#0F172A" stroke-width="2.5"/>
+
+                        <!-- Beam Red Nose Tip & Pitot Probe -->
+                        <polygon points="180,10 187,32 173,32" fill="#DC2626" stroke="#0F172A" stroke-width="2.5"/>
+                        <line x1="180" y1="2" x2="180" y2="10" stroke="#0F172A" stroke-width="2.5"/>
+
+                        <!-- Nose Panel Lines & Forehead Sensor -->
+                        <rect x="177" y="46" width="6" height="10" fill="#FACC15" stroke="#0F172A" stroke-width="1.5"/>
+                    </g>
+
+                    <!-- =========================================================
+                         CENTRAL CORE BLOCK CHASSIS (OKAWARA PROPORTIONS)
+                         ========================================================= -->
+                    <!-- Rear Core Block Engine Housing (Gunmetal / Slate) -->
+                    <rect x="148" y="168" width="64" height="32" fill="#1E293B" stroke="#0F172A" stroke-width="2.5"/>
+                    <!-- Twin Rear Thruster Nozzles -->
+                    <polygon points="152,200 172,200 170,208 154,208" fill="#0F172A" stroke="#0F172A" stroke-width="2"/>
+                    <polygon points="188,200 208,200 206,208 190,208" fill="#0F172A" stroke="#0F172A" stroke-width="2"/>
+
+                    <!-- Main Center Fuselage Body (EFSF White) -->
+                    <polygon points="164,66 196,66 212,112 212,176 148,176 148,112" fill="#F4F5F7" stroke="#0F172A" stroke-width="2.5"/>
+                    <line x1="168" y1="66" x2="192" y2="66" stroke="#0F172A" stroke-width="2"/>
+
+                    <!-- =========================================================
+                         BUBBLE CANOPY & PILOT COCKPIT FRAME
+                         ========================================================= -->
+                    <!-- Canopy Outer Frame (White/Slate) -->
+                    <polygon points="171,72 189,72 194,96 191,126 169,126 166,96" fill="#0F172A" stroke="#0F172A" stroke-width="2"/>
+                    <!-- Smoked Tinted Canopy Glass -->
+                    <polygon class="canopy-glint" points="173,75 187,75 191,96 188,122 172,122 169,96" fill="#38BDF8" fill-opacity="0.72"/>
+                    <!-- Canopy Structural Cross-Frames -->
+                    <line x1="168" y1="94" x2="192" y2="94" stroke="#0F172A" stroke-width="2.5"/>
+                    <line x1="170" y1="112" x2="190" y2="112" stroke="#0F172A" stroke-width="2"/>
+                    <!-- Crisp Diagonal Glass Specular Reflection -->
+                    <polygon points="175,78 181,78 176,91 172,91" fill="#FFFFFF" fill-opacity="0.75"/>
+
+                    <!-- =========================================================
+                         FOLDING DORSAL VERTICAL STABILIZER FIN (BEAM RED + WHITE)
+                         ========================================================= -->
+                    <g id="cf-dorsal-fin" class="cf-part">
+                        <!-- Dorsal Spine Base -->
+                        <rect x="175" y="128" width="10" height="72" fill="#F4F5F7" stroke="#0F172A" stroke-width="2"/>
+                        <!-- Central Beam Red Vertical Fin Blade (Top-Down Profile) -->
+                        <polygon points="177,138 183,138 184,204 176,204" fill="#DC2626" stroke="#0F172A" stroke-width="2"/>
+                        <!-- Yellow Fin Tip Beacon -->
+                        <rect x="177" y="196" width="6" height="8" fill="#FACC15" stroke="#0F172A" stroke-width="1.5"/>
+                    </g>
+                </svg>
+            </div>
+
+            <!-- Telemetry Status Strip Above Clock -->
+            <div class="font-mono" style="display:flex; align-items:center; gap:0.65rem; margin-bottom:0.45rem; font-size:0.76rem; font-weight:800; letter-spacing:0.22em;">
+                <span style="width:10px; height:10px; background:var(--beam-red); display:inline-block;"></span>
+                <span id="telemetry-banner">CORE SYNC // STANDBY</span>
+                <span style="width:10px; height:10px; background:var(--cobalt-blue); display:inline-block;"></span>
+            </div>
+
+            <!-- Primary Digital Clock Container -->
+            <div id="clock-housing">
+                <!-- Corner Reticle Brackets -->
+                <div class="reticle tl"></div>
+                <div class="reticle tr"></div>
+                <div class="reticle bl"></div>
+                <div class="reticle br"></div>
+
+                <!-- HH:MM:SS + MS Readout -->
+                <div class="time-row font-mono">
+                    <span id="clock-h" class="digit-main">00</span>
+                    <span class="digit-colon">:</span>
+                    <span id="clock-m" class="digit-main">00</span>
+                    <span class="digit-colon">:</span>
+                    <span id="clock-s" class="digit-main digit-sec">00</span>
+
+                    <div class="sub-stack">
+                        <span id="clock-ampm" class="badge-ampm is-24h">24H</span>
+                        <span id="clock-ms" class="digit-ms">.00</span>
+                    </div>
+                </div>
+
+                <!-- Dynamic Progress / Warp Charge Gauge -->
+                <div class="telemetry-meta font-mono">
+                    <span id="date-readout">YYYY.MM.DD // DAY</span>
+                    <span id="gauge-readout">NEXT SWIPE: 5.0S</span>
+                </div>
+                <div class="bar-track">
+                    <div id="gauge-fill" class="bar-fill"></div>
+                </div>
+            </div>
+
+            <!-- Action Instruction Line -->
+            <div class="hide-in-focus font-mono" style="margin-top:0.85rem; font-size:0.72rem; color:var(--slate-muted); letter-spacing:0.14em; text-align:center; font-weight:700;">
+                HOLD <span style="color:var(--tactical-slate); background:var(--vfin-yellow); padding:1px 5px;">[SPACE]</span> WARP &nbsp;|&nbsp; <span style="color:var(--tactical-slate);">[C]</span> CORE BLOCK &nbsp;|&nbsp; <span style="color:var(--tactical-slate);">[T]</span> 12/24H &nbsp;|&nbsp; <span style="color:var(--tactical-slate);">[F]</span> FOCUS &nbsp;|&nbsp; <span style="color:var(--tactical-slate);">[S]</span> SOUND
+            </div>
+        </div>
+    </main>
+
+    <!-- =====================================================================
+         BOTTOM THRUSTER CONTROL BAR
+         ===================================================================== -->
+    <footer class="hud-footer">
+        <div class="footer-inner">
+            <!-- Left: Hold-to-Warp Interactive Trigger & Sync Interval -->
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem;">
+                <button id="btn-warp-hold" type="button" class="btn-hud btn-warp">
+                    &#9889; HOLD [SPACE] TO WARP
+                </button>
+
+                <div class="font-mono" style="display:flex; align-items:center; border:2px solid #475569; background:#0F172A;">
+                    <span style="padding:0 0.5rem; font-size:0.7rem; color:#94A3B8;">SWIPE:</span>
+                    <button type="button" data-ms="3000" class="btn-hud interval-opt" style="border:none; border-left:1px solid #334155;">3S</button>
+                    <button type="button" data-ms="5000" class="btn-hud interval-opt active" style="border:none; border-left:1px solid #334155;">5S</button>
+                    <button type="button" data-ms="10000" class="btn-hud interval-opt" style="border:none; border-left:1px solid #334155;">10S</button>
+                </div>
+            </div>
+
+            <!-- Right: Core Block Transform, Time Format & Focus Mode -->
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem;">
+                <button id="btn-core-block" type="button" class="btn-hud">
+                    CHASSIS: <span id="chassis-text" style="color:var(--plasma-cyan);">FIGHTER</span> [C]
+                </button>
+                <button id="btn-format" type="button" class="btn-hud">
+                    TIME: <span id="format-text" style="color:var(--vfin-yellow);">24H</span> [T]
+                </button>
+                <button id="btn-focus" type="button" class="btn-hud btn-focus">
+                    FOCUS [F]
+                </button>
+                <button id="btn-sound" type="button" class="btn-hud btn-sound" aria-pressed="true"
+                    title="Toggle sound effects">
+                    SOUND: ON [S]
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- =====================================================================
+         CORE CHRONOMETER, HYPERSPACE WARP & BLINK-BACK ENGINE
+         ===================================================================== -->
+    <script>
+        (function () {
+            'use strict';
+
+            // System State Machine: 'IDLE' | 'CHARGING' | 'WARPING' | 'BLINKING'
+            const state = {
+                mode: 'IDLE',
+                is24Hour: true,
+                isFocus: false,
+                isCoreBlock: false,
+                soundEnabled: true,
+                syncIntervalMs: 5000,
+                lastSyncPerf: performance.now(),
+                syncCount: 0,
+                chargeStartPerf: 0,
+                chargeLevel: 0,      // 0.0 to 1.0
+                warpStartPerf: 0,
+                warpDurationMs: 3000 // 3 seconds of hyperspace warp before blink-back
+            };
+
+            // Cached DOM Elements
+            const body = document.body;
+            const clockHousing = document.getElementById('clock-housing');
+            const elH = document.getElementById('clock-h');
+            const elM = document.getElementById('clock-m');
+            const elS = document.getElementById('clock-s');
+            const elMs = document.getElementById('clock-ms');
+            const elAmPm = document.getElementById('clock-ampm');
+            const elDate = document.getElementById('date-readout');
+            const elGaugeReadout = document.getElementById('gauge-readout');
+            const elGaugeFill = document.getElementById('gauge-fill');
+            const elBanner = document.getElementById('telemetry-banner');
+            const elStatusPill = document.getElementById('status-pill');
+            const elDriveText = document.getElementById('drive-state-text');
+            const elSyncCount = document.getElementById('sync-count-text');
+            const elFormatText = document.getElementById('format-text');
+            const elChassisText = document.getElementById('chassis-text');
+            const btnCoreBlock = document.getElementById('btn-core-block');
+            const canvas = document.getElementById('fx-canvas');
+            const ctx = canvas.getContext('2d');
+            let particles = [];
+            let audioContext = null;
+            let chargingOscillator = null;
+            let chargingGain = null;
+
+            function ensureAudio() {
+                if (!state.soundEnabled) return null;
+
+                if (!audioContext) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContext) return null;
+                    audioContext = new AudioContext();
+                }
+
+                if (audioContext.state === 'suspended') {
+                    audioContext.resume();
+                }
+                return audioContext;
+            }
+
+            function playTone(frequency, duration, volume = 0.04, type = 'square', delay = 0) {
+                const audio = ensureAudio();
+                if (!audio) return;
+
+                const start = audio.currentTime + delay;
+                const oscillator = audio.createOscillator();
+                const gain = audio.createGain();
+
+                oscillator.type = type;
+                oscillator.frequency.setValueAtTime(frequency, start);
+                gain.gain.setValueAtTime(0.0001, start);
+                gain.gain.exponentialRampToValueAtTime(volume, start + 0.012);
+                gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+                oscillator.connect(gain);
+                gain.connect(audio.destination);
+                oscillator.start(start);
+                oscillator.stop(start + duration + 0.02);
+            }
+
+            function startChargingSound() {
+                const audio = ensureAudio();
+                if (!audio || chargingOscillator) return;
+
+                chargingOscillator = audio.createOscillator();
+                chargingGain = audio.createGain();
+                chargingOscillator.type = 'sawtooth';
+                chargingOscillator.frequency.setValueAtTime(48, audio.currentTime);
+                chargingOscillator.frequency.exponentialRampToValueAtTime(92, audio.currentTime + 3);
+                chargingGain.gain.setValueAtTime(0.0001, audio.currentTime);
+                chargingGain.gain.exponentialRampToValueAtTime(0.018, audio.currentTime + 0.08);
+
+                chargingOscillator.connect(chargingGain);
+                chargingGain.connect(audio.destination);
+                chargingOscillator.start();
+            }
+
+            function stopChargingSound(success = false) {
+                if (!chargingOscillator || !chargingGain || !audioContext) return;
+
+                const now = audioContext.currentTime;
+                chargingGain.gain.cancelScheduledValues(now);
+                chargingGain.gain.setValueAtTime(Math.max(chargingGain.gain.value, 0.0001), now);
+                chargingGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+                chargingOscillator.stop(now + 0.14);
+                chargingOscillator = null;
+                chargingGain = null;
+
+                if (success) {
+                    playTone(140, 0.1, 0.025, 'square');
+                    playTone(220, 0.12, 0.03, 'square', 0.08);
+                }
+            }
+
+            function playWarpSound() {
+                playTone(70, 0.42, 0.05, 'sawtooth');
+                playTone(110, 0.34, 0.035, 'square', 0.12);
+                playTone(180, 0.25, 0.025, 'square', 0.28);
+            }
+
+            function playBlinkSound() {
+                playTone(680, 0.05, 0.025, 'square');
+                playTone(340, 0.09, 0.025, 'square', 0.12);
+            }
+
+            function playClickSound() {
+                playTone(520, 0.035, 0.018, 'square');
+            }
+
+            function resizeCanvas() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            const RX_COLORS = ['#1D4ED8', '#DC2626', '#FACC15', '#0F172A', '#38BDF8'];
+
+            /**
+             * Spawns horizontal thruster streaks rushing toward center lock
+             */
+            function spawnCenterSwipeStreaks() {
+                const count = 20;
+                const centerY = canvas.height / 2;
+                const spreadY = canvas.height * 0.34;
+
+                for (let i = 0; i < count; i++) {
+                    const fromLeft = i % 2 === 0;
+                    const speed = 34 + Math.random() * 24;
+                    particles.push({
+                        type: 'swipe',
+                        x: fromLeft ? -40 - Math.random() * 100 : canvas.width + 40 + Math.random() * 100,
+                        y: centerY + (Math.random() - 0.5) * 2 * spreadY,
+                        vx: fromLeft ? speed : -speed,
+                        length: 100 + Math.random() * 120,
+                        thickness: 2 + Math.random() * 3,
+                        color: RX_COLORS[i % RX_COLORS.length],
+                        alpha: 0.9,
+                        fromLeft
+                    });
+                }
+            }
+
+            /**
+             * Spawns converging energy particles drawn into the Core Fighter while charging
+             */
+            function spawnChargeParticle() {
+                const cx = canvas.width / 2;
+                const cy = canvas.height * 0.38;
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 140 + Math.random() * 160;
+                particles.push({
+                    type: 'charge',
+                    x: cx + Math.cos(angle) * dist,
+                    y: cy + Math.sin(angle) * dist,
+                    tx: cx,
+                    ty: cy,
+                    speed: 0.12 + Math.random() * 0.08,
+                    size: 3 + Math.random() * 4,
+                    color: Math.random() > 0.4 ? '#FACC15' : '#38BDF8',
+                    alpha: 1
+                });
+            }
+
+            /**
+             * Spawns top-down vertical hyperspace warp lines streaming straight down
+             * aligned with the Core Fighter's nose-to-tail orientation
+             */
+            function spawnWarpStreaks(count) {
+                for (let i = 0; i < count; i++) {
+                    const speed = 42 + Math.random() * 38;
+                    particles.push({
+                        type: 'warp',
+                        x: Math.random() * canvas.width,
+                        y: -80 - Math.random() * 160,
+                        vy: speed,
+                        length: 110 + Math.random() * 180,
+                        thickness: 2 + Math.random() * 3.5,
+                        color: RX_COLORS[Math.floor(Math.random() * RX_COLORS.length)],
+                        alpha: 0.85
+                    });
+                }
+            }
+
+            /**
+             * Renders and updates all active swipe, charge, and vertical warp particles
+             */
+            function renderParticles() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                const centerX = canvas.width / 2;
+
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+
+                    if (p.type === 'swipe') {
+                        p.x += p.vx;
+                        const pastCenter = p.fromLeft ? (p.x > centerX) : (p.x < centerX);
+                        if (pastCenter) {
+                            p.alpha -= 0.14;
+                            p.length *= 0.85;
+                        }
+                        if (p.alpha <= 0.02) {
+                            particles.splice(i, 1);
+                            continue;
+                        }
+                        ctx.save();
+                        ctx.globalAlpha = Math.max(0, p.alpha);
+                        ctx.fillStyle = p.color;
+                        ctx.fillRect(p.fromLeft ? p.x - p.length : p.x, p.y - p.thickness / 2, p.length, p.thickness);
+                        ctx.restore();
+
+                    } else if (p.type === 'charge') {
+                        p.x += (p.tx - p.x) * p.speed;
+                        p.y += (p.ty - p.y) * p.speed;
+                        const dist = Math.hypot(p.tx - p.x, p.ty - p.y);
+                        if (dist < 14) {
+                            particles.splice(i, 1);
+                            continue;
+                        }
+                        ctx.save();
+                        ctx.globalAlpha = p.alpha;
+                        ctx.fillStyle = p.color;
+                        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+                        ctx.restore();
+
+                    } else if (p.type === 'warp') {
+                        p.y += p.vy;
+                        p.vy += 0.9;
+                        if (p.y - p.length > canvas.height) {
+                            particles.splice(i, 1);
+                            continue;
+                        }
+                        ctx.save();
+                        ctx.globalAlpha = p.alpha;
+                        ctx.fillStyle = p.color;
+                        ctx.fillRect(p.x - p.thickness / 2, p.y - p.length, p.thickness, p.length);
+                        ctx.restore();
+                    }
+                }
+            }
+
+            /**
+             * Periodic Center-Lock Speed Swipe (IDLE mode)
+             */
+            let swipeTimer = null;
+            function triggerCenterSwipe() {
+                if (state.mode !== 'IDLE') return;
+
+                state.lastSyncPerf = performance.now();
+                state.syncCount += 1;
+                elSyncCount.textContent = String(state.syncCount).padStart(3, '0');
+
+                body.classList.remove('sync-locked');
+                clockHousing.classList.remove('anim-clock-swipe');
+                void clockHousing.offsetWidth;
+
+                body.classList.add('sync-locked');
+                clockHousing.classList.add('anim-clock-swipe');
+
+                elStatusPill.textContent = 'CORE LOCKED';
+                elStatusPill.style.background = 'var(--cobalt-blue)';
+                elStatusPill.style.color = 'var(--vfin-yellow)';
+                elBanner.textContent = 'CORE SYNC // CENTER VECTOR LOCKED';
+
+                spawnCenterSwipeStreaks();
+
+                clearTimeout(swipeTimer);
+                swipeTimer = setTimeout(() => {
+                    body.classList.remove('sync-locked');
+                    clockHousing.classList.remove('anim-clock-swipe');
+                    if (state.mode === 'IDLE') {
+                        elStatusPill.textContent = 'REALSPACE';
+                        elStatusPill.style.background = 'var(--tactical-slate)';
+                        elStatusPill.style.color = 'var(--vfin-yellow)';
+                        elBanner.textContent = 'CORE SYNC // STANDBY';
+                    }
+                }, 550);
+            }
+
+            /**
+             * PHASE 1: Hold Enter / Pointer Down -> Spool Minovsky Warp Capacitor
+             */
+            function beginWarpCharge() {
+                if (state.mode !== 'IDLE') return;
+
+                ensureAudio();
+                state.mode = 'CHARGING';
+                state.chargeStartPerf = performance.now();
+                state.chargeLevel = 0;
+                startChargingSound();
+                playTone(64, 0.08, 0.018, 'square');
+
+                body.classList.remove('sync-locked');
+                clockHousing.classList.remove('anim-clock-swipe');
+                body.classList.add('state-charging');
+
+                elStatusPill.textContent = 'CHARGING';
+                elStatusPill.style.background = 'var(--vfin-yellow)';
+                elStatusPill.style.color = 'var(--tactical-slate)';
+                elDriveText.textContent = 'SPOOLING';
+                elBanner.textContent = 'MINOVSKY DRIVE // CHARGING CAPACITOR...';
+            }
+
+            /**
+             * PHASE 2: Release Enter -> Execute Scaled Hyperspace Warp & Blink-Back
+             */
+            function releaseAndEngageWarp() {
+                if (state.mode !== 'CHARGING') return;
+
+                // Minimum threshold check: if tapped too briefly (< 15%), abort warp cleanly
+                if (state.chargeLevel < 0.15) {
+                    stopChargingSound(false);
+                    state.mode = 'IDLE';
+                    state.chargeLevel = 0;
+                    state.lastSyncPerf = performance.now();
+                    body.classList.remove('state-charging');
+                    elStatusPill.textContent = 'REALSPACE';
+                    elStatusPill.style.background = 'var(--tactical-slate)';
+                    elStatusPill.style.color = 'var(--vfin-yellow)';
+                    elDriveText.textContent = 'NOMINAL';
+                    elBanner.textContent = 'WARP ABORTED // INSUFFICIENT CAPACITOR CHARGE';
+                    return;
+                }
+
+                // Scale warp duration proportionally to actual charge percentage (e.g., 50% charge = 1.5s warp, 100% = 3.0s warp)
+                stopChargingSound(true);
+                state.activeWarpDurationMs = Math.round(3000 * state.chargeLevel);
+                state.mode = 'WARPING';
+                state.warpStartPerf = performance.now();
+                playWarpSound();
+
+                body.classList.remove('state-charging');
+                body.classList.add('state-warping');
+
+                // Match CSS warp animation duration to actual charged transit time
+                const durSec = (state.activeWarpDurationMs / 1000).toFixed(2) + 's';
+                document.getElementById('core-fighter-wrap').style.animationDuration = durSec;
+                clockHousing.style.animationDuration = durSec;
+
+                const chargePct = Math.round(state.chargeLevel * 100);
+                elStatusPill.textContent = chargePct >= 100 ? 'MAX WARP' : `WARP ${chargePct}%`;
+                elStatusPill.style.background = 'var(--beam-red)';
+                elStatusPill.style.color = '#FFFFFF';
+                elDriveText.textContent = 'HYPERSPACE';
+                elBanner.textContent = `FF-X7 CORE FIGHTER // ${chargePct}% CAPACITOR JUMP`;
+
+                spawnWarpStreaks(Math.max(15, Math.round(45 * state.chargeLevel)));
+            }
+
+            /**
+             * PHASE 3: End of Warp -> Dimensional Blink & Blink-Back Re-Entry
+             */
+            function triggerBlinkAndReturn() {
+                state.mode = 'BLINKING';
+                body.classList.remove('state-warping');
+                body.classList.add('state-blinking');
+                playBlinkSound();
+
+                // Reset inline animation durations back to stylesheet defaults
+                document.getElementById('core-fighter-wrap').style.animationDuration = '';
+                clockHousing.style.animationDuration = '';
+
+                elStatusPill.textContent = 'PHASE SHIFT';
+                elStatusPill.style.background = '#FFFFFF';
+                elStatusPill.style.color = 'var(--tactical-slate)';
+                elDriveText.textContent = 'RE-ENTRY';
+                elBanner.textContent = 'DIMENSIONAL RE-ENTRY // BLINK SYNC...';
+
+                // After the 650ms dual-blink sequence completes, snap back into IDLE realspace lock
+                setTimeout(() => {
+                    body.classList.remove('state-blinking');
+                    state.mode = 'IDLE';
+                    state.chargeLevel = 0;
+                    state.lastSyncPerf = performance.now();
+                    triggerCenterSwipe();
+                    elBanner.textContent = 'RE-ENTRY COMPLETE // TEMPORAL SYNC LOCKED';
+                }, 660);
+            }
+
+            /**
+             * Toggles between Flight Configuration and Compact Core Block Docking Mode
+             */
+            function toggleCoreBlockMode() {
+                ensureAudio();
+                playClickSound();
+                state.isCoreBlock = !state.isCoreBlock;
+                body.classList.toggle('core-block-mode', state.isCoreBlock);
+                btnCoreBlock.classList.toggle('active', state.isCoreBlock);
+                elChassisText.textContent = state.isCoreBlock ? 'CORE BLOCK' : 'FIGHTER';
+                elBanner.textContent = state.isCoreBlock
+                    ? 'CORE BLOCK TRANSFORMATION // WINGS & NOSE FOLDED'
+                    : 'FF-X7 FLIGHT MODE // WINGS DEPLOYED';
+                triggerCenterSwipe();
+            }
+
+            /**
+             * Main 60fps Chronometer & State Update Loop
+             */
+            const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+            function tick(nowPerf) {
+                const now = new Date();
+                let h = now.getHours();
+                const m = now.getMinutes();
+                const s = now.getSeconds();
+                const cs = Math.floor(now.getMilliseconds() / 10);
+
+                if (!state.is24Hour) {
+                    const ampm = h >= 12 ? 'PM' : 'AM';
+                    h = h % 12 || 12;
+                    elAmPm.textContent = ampm;
+                    elAmPm.classList.remove('is-24h');
+                } else {
+                    elAmPm.textContent = '24H';
+                    elAmPm.classList.add('is-24h');
+                }
+
+                // Relativistic Time-Dilation Scramble while in active Hyperspace Warp
+                if (state.mode === 'WARPING') {
+                    const randH = String(Math.floor(Math.random() * (state.is24Hour ? 24 : 12)) + (state.is24Hour ? 0 : 1)).padStart(2, '0');
+                    const randM = String(Math.floor(Math.random() * 60)).padStart(2, '0');
+                    const randS = String(Math.floor(Math.random() * 60)).padStart(2, '0');
+                    const randMs = '.' + String(Math.floor(Math.random() * 100)).padStart(2, '0');
+
+                    elH.textContent = randH;
+                    elM.textContent = randM;
+                    elS.textContent = randS;
+                    elMs.textContent = randMs;
+                } else {
+                    elH.textContent = String(h).padStart(2, '0');
+                    elM.textContent = String(m).padStart(2, '0');
+                    elS.textContent = String(s).padStart(2, '0');
+                    elMs.textContent = '.' + String(cs).padStart(2, '0');
+                }
+
+                const dateStr = state.mode === 'WARPING'
+                    ? `UC.0079.${String(Math.floor(Math.random() * 12) + 1).padStart(2, '0')}.${String(Math.floor(Math.random() * 28) + 1).padStart(2, '0')} // TIME DILATION`
+                    : `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')} // ${DAYS[now.getDay()]}`;
+                elDate.textContent = dateStr;
+
+                // State-specific gauge & particle updates
+                if (state.mode === 'IDLE') {
+                    const elapsed = nowPerf - state.lastSyncPerf;
+                    if (elapsed >= state.syncIntervalMs) {
+                        triggerCenterSwipe();
+                    } else {
+                        const pct = Math.min(100, (elapsed / state.syncIntervalMs) * 100);
+                        const rem = Math.max(0, (state.syncIntervalMs - elapsed) / 1000).toFixed(1);
+                        elGaugeFill.style.width = `${pct}%`;
+                        elGaugeReadout.textContent = `NEXT SWIPE: ${rem}S`;
+                    }
+                } else if (state.mode === 'CHARGING') {
+                    const chargeElapsed = nowPerf - state.chargeStartPerf;
+                    state.chargeLevel = Math.min(1, chargeElapsed / 1200);
+                    const pct = Math.round(state.chargeLevel * 100);
+                    elGaugeFill.style.width = `${pct}%`;
+                    elGaugeReadout.textContent = pct >= 100 ? 'WARP CAPACITOR: 100% [RELEASE SPACE]' : `SPOOLING DRIVE: ${pct}%`;
+
+                    // Continuously draw converging energy particles
+                    spawnChargeParticle();
+                    if (state.chargeLevel > 0.5) spawnChargeParticle();
+
+                } else if (state.mode === 'WARPING') {
+                    const warpElapsed = nowPerf - state.warpStartPerf;
+                    const duration = state.activeWarpDurationMs || state.warpDurationMs;
+                    const remainingWarp = Math.max(0, duration - warpElapsed);
+                    // Drain the gauge smoothly from the exact charge level you reached down to 0%
+                    const pct = (remainingWarp / duration) * (state.chargeLevel * 100);
+                    elGaugeFill.style.width = `${pct}%`;
+                    elGaugeReadout.textContent = `WARP TRANSIT: ${(remainingWarp / 1000).toFixed(2)}S`;
+
+                    // Emit hyperspace streaks proportional to charge power
+                    spawnWarpStreaks(Math.max(2, Math.round(5 * state.chargeLevel)));
+
+                    if (warpElapsed >= duration) {
+                        triggerBlinkAndReturn();
+                    }
+                } else if (state.mode === 'BLINKING') {
+                    elGaugeFill.style.width = '100%';
+                    elGaugeReadout.textContent = 'PHASE RE-ENTRY // BLINKING';
+                }
+
+                renderParticles();
+                requestAnimationFrame(tick);
+            }
+
+            // =================================================================
+            // KEYBOARD & POINTER INTERACTION LISTENERS
+            // =================================================================
+            const btnSound = document.getElementById('btn-sound');
+
+            function toggleSound() {
+                state.soundEnabled = !state.soundEnabled;
+                btnSound.textContent = state.soundEnabled ? 'SOUND: ON [S]' : 'SOUND: OFF [S]';
+                btnSound.setAttribute('aria-pressed', state.soundEnabled ? 'true' : 'false');
+                btnSound.classList.toggle('is-muted', !state.soundEnabled);
+
+                if (!state.soundEnabled) {
+                    stopChargingSound(false);
+                    if (audioContext && audioContext.state === 'running') {
+                        audioContext.suspend();
+                    }
+                } else {
+                    ensureAudio();
+                    playClickSound();
+                }
+            }
+
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' || e.key === 'Enter') {
+                    e.preventDefault();
+                    if (!e.repeat) {
+                        beginWarpCharge();
+                    }
+                } else if (e.key === 'c' || e.key === 'C') {
+                    toggleCoreBlockMode();
+                } else if (e.key === 'f' || e.key === 'F') {
+                    state.isFocus = !state.isFocus;
+                    body.classList.toggle('focus-mode', state.isFocus);
+                } else if (e.key === 't' || e.key === 'T') {
+                    state.is24Hour = !state.is24Hour;
+                    elFormatText.textContent = state.is24Hour ? '24H' : '12H';
+                    playClickSound();
+                    triggerCenterSwipe();
+                } else if (e.key === 's' || e.key === 'S') {
+                    if (!e.repeat) toggleSound();
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                if (e.code === 'Space' || e.key === 'Enter') {
+                    e.preventDefault();
+                    releaseAndEngageWarp();
+                }
+            });
+
+            // Safety release if window loses focus while holding Space/Enter
+            window.addEventListener('blur', () => {
+                if (state.mode === 'CHARGING') {
+                    releaseAndEngageWarp();
+                }
+            });
+
+            // Mouse / Touch Hold Parity on Stage & Warp Button
+            const mainStage = document.getElementById('main-stage');
+            const btnWarpHold = document.getElementById('btn-warp-hold');
+
+            function bindHoldEvents(el) {
+                el.addEventListener('mousedown', (e) => {
+                    if (e.button === 0) beginWarpCharge();
+                });
+                el.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    beginWarpCharge();
+                }, { passive: false });
+            }
+
+            bindHoldEvents(mainStage);
+            bindHoldEvents(btnWarpHold);
+
+            window.addEventListener('mouseup', () => {
+                if (state.mode === 'CHARGING') releaseAndEngageWarp();
+            });
+            window.addEventListener('touchend', () => {
+                if (state.mode === 'CHARGING') releaseAndEngageWarp();
+            });
+
+            // Interval Selector Buttons
+            document.querySelectorAll('.interval-opt').forEach((btn) => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    playClickSound();
+                    state.syncIntervalMs = parseInt(btn.getAttribute('data-ms'), 10);
+                    state.lastSyncPerf = performance.now();
+
+                    document.querySelectorAll('.interval-opt').forEach((b) => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    triggerCenterSwipe();
+                });
+            });
+
+            // Core Block, Format & Focus Buttons
+            btnCoreBlock.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleCoreBlockMode();
+            });
+
+            document.getElementById('btn-format').addEventListener('click', (e) => {
+                e.stopPropagation();
+                state.is24Hour = !state.is24Hour;
+                elFormatText.textContent = state.is24Hour ? '24H' : '12H';
+                playClickSound();
+                triggerCenterSwipe();
+            });
+
+            document.getElementById('btn-focus').addEventListener('click', (e) => {
+                e.stopPropagation();
+                playClickSound();
+                state.isFocus = !state.isFocus;
+                body.classList.toggle('focus-mode', state.isFocus);
+            });
+
+            btnSound.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleSound();
+            });
+
+            // Boot Sequence
+            window.addEventListener('load', () => {
+                requestAnimationFrame(tick);
+                setTimeout(triggerCenterSwipe, 150);
+            });
+        })();
+    </script>
+</body>
+</html>

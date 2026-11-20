@@ -1,0 +1,1579 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="description" content="ALARM/EL - a minimal study of time, alarms, and passing moments." />
+  <title>ALARM/EL - A Reminder of Time</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Google+Sans:opsz,wght@17..18,400;17..18,500;17..18,600;17..18,700&display=swap"
+    rel="stylesheet" />
+  <style>
+    :root {
+      font-family: "Google Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #202124;
+      background: #ffffff;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      font-optical-sizing: auto;
+      --ink: #202124;
+      --muted: #777a80;
+      --line: #e9e9e7;
+      --soft: #f8f8f6;
+      --accent: #e45c42;
+      --content: 920px
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100svh;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+      color: var(--ink);
+      overflow-x: hidden
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit
+    }
+
+    :focus-visible {
+      outline: none !important;
+    }
+
+    .page {
+      width: min(calc(100% - 48px), var(--content));
+      margin-inline: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column
+    }
+
+    header {
+      padding: 26px 0;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px
+    }
+
+    .logo {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.17em;
+      white-space: nowrap
+    }
+
+    .logo span {
+      color: var(--accent)
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 16px
+    }
+
+    .header-note {
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: 0.04em
+    }
+
+    .pill-btn {
+      border: 1px solid #dcdedc;
+      border-radius: 999px;
+      background: #ffffff;
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease, color 0.2s ease;
+      white-space: nowrap
+    }
+
+    .pill-btn:hover {
+      border-color: #a9aaa6;
+      background: #fafaf8
+    }
+
+    .pill-btn:active {
+      transform: scale(0.98)
+    }
+
+    .pill-btn.primary {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #ffffff
+    }
+
+    .pill-btn.primary:hover {
+      background: #35373b;
+      border-color: #35373b
+    }
+
+    .pill-btn.danger {
+      color: var(--accent);
+      border-color: #f1d0c9
+    }
+
+    .pill-btn.danger:hover {
+      background: #fdf6f5;
+      border-color: var(--accent)
+    }
+
+    .text-link {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--muted);
+      font-size: 12px;
+      text-decoration: underline;
+      text-decoration-color: #d0d0cc;
+      text-underline-offset: 3px;
+      cursor: pointer;
+      transition: color 0.2s ease
+    }
+
+    .text-link:hover {
+      color: var(--ink)
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 52px 0 72px
+    }
+
+    .hero {
+      width: 100%;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center
+    }
+
+    .eyebrow {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      line-height: 1.6;
+      text-transform: uppercase
+    }
+
+    .clock-wrap {
+      display: inline-flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 12px;
+      margin: 8px 0 10px;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.25s ease
+    }
+
+    .clock-wrap:hover {
+      transform: translateY(-2px)
+    }
+
+    .clock {
+      font-size: clamp(56px, 14vw, 172px);
+      line-height: 1.04;
+      font-weight: 500;
+      letter-spacing: -0.07em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap
+    }
+
+    .clock-ampm {
+      font-size: clamp(16px, 2.2vw, 24px);
+      font-weight: 500;
+      color: var(--muted);
+      letter-spacing: 0.04em
+    }
+
+    .meta-line {
+      color: #44474b;
+      font-size: clamp(14px, 1.8vw, 17px);
+      margin-bottom: 6px
+    }
+
+    .timezone-line {
+      color: var(--muted);
+      font-size: 12px
+    }
+
+    .thin-track {
+      width: 100%;
+      height: 2px;
+      background: var(--line);
+      position: relative;
+      overflow: hidden;
+      border-radius: 2px
+    }
+
+    .thin-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--ink);
+      transition: width 0.4s ease, background-color 0.4s ease
+    }
+
+    .thin-fill.urgent {
+      background: var(--accent)
+    }
+
+    .quick-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 8px;
+      margin-top: 16px
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px
+    }
+
+    .field label {
+      display: block;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600
+    }
+
+    .minimal-input,
+    .minimal-select {
+      width: 100%;
+      border: 1px solid #dcdedc;
+      border-radius: 8px;
+      background: #ffffff;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      transition: border-color 0.2s ease
+    }
+
+    .minimal-input:focus,
+    .minimal-select:focus {
+      outline: none;
+      border-color: var(--ink)
+    }
+
+    .days-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px
+    }
+
+    .day-pill {
+      flex: 1;
+      height: 32px;
+      border-radius: 999px;
+      border: 1px solid #dcdedc;
+      background: #ffffff;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s ease
+    }
+
+    .day-pill.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #ffffff
+    }
+
+    .list-section {
+      width: min(100%, 640px);
+      margin-top: 56px
+    }
+
+    .list-section-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line)
+    }
+
+    .list-section-header h2 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted)
+    }
+
+    .list-section-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--muted)
+    }
+
+    .schedule-timeline {
+      margin-top: 20px
+    }
+
+    .schedule-timeline-axis,
+    .schedule-timeline-row {
+      display: grid;
+      grid-template-columns: minmax(84px, 112px) minmax(0, 1fr);
+      align-items: center;
+      gap: 12px
+    }
+
+    .schedule-timeline-axis {
+      margin-bottom: 8px
+    }
+
+    .schedule-timeline-axis-labels {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums
+    }
+
+    .schedule-timeline-row {
+      margin: 14px 0
+    }
+
+    .schedule-timeline-name {
+      display: block;
+      overflow: hidden;
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 500;
+      text-overflow: ellipsis;
+      white-space: nowrap
+    }
+
+    .schedule-timeline-time {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap
+    }
+
+    .schedule-timeline-track {
+      height: 24px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: repeating-linear-gradient(to right, transparent 0, transparent calc(25% - 1px), var(--line) calc(25% - 1px), var(--line) 25%)
+    }
+
+    .schedule-timeline-bar {
+      position: absolute;
+      top: 50%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--ink);
+      transform: translateY(-50%)
+    }
+
+    .schedule-timeline-now {
+      position: absolute;
+      z-index: 1;
+      top: -1px;
+      bottom: -1px;
+      width: 2px;
+      background: var(--accent);
+      transform: translateX(-50%);
+      pointer-events: none
+    }
+
+    .schedule-timeline-alarm {
+      position: absolute;
+      z-index: 2;
+      top: 7px;
+      width: 8px;
+      height: 8px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: var(--accent);
+      transform: translateX(-50%);
+      cursor: pointer
+    }
+
+    .schedule-timeline-alarm.disabled {
+      opacity: 0.4
+    }
+
+    .alarm-row {
+      padding: 22px 0;
+      border-bottom: 1px solid var(--line);
+      cursor: pointer;
+      transition: opacity 0.2s ease
+    }
+
+    .alarm-row.disabled {
+      opacity: 0.45
+    }
+
+    .alarm-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 12px
+    }
+
+    .alarm-info {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      min-width: 0
+    }
+
+    .alarm-title {
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis
+    }
+
+    .alarm-repeat {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.04em
+    }
+
+    .alarm-controls {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0
+    }
+
+    .alarm-time {
+      font-size: 20px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em
+    }
+
+    .state-pill {
+      border: 1px solid #dcdedc;
+      border-radius: 999px;
+      background: #ffffff;
+      padding: 4px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.15s ease
+    }
+
+    .state-pill.on {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #ffffff
+    }
+
+    .alarm-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums
+    }
+
+    .empty-state {
+      padding: 44px 0;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px
+    }
+
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 18px 0;
+      text-align: center;
+      color: #8b8e93;
+      font-size: 11px
+    }
+
+    body.focus-mode header,
+    body.focus-mode footer,
+    body.focus-mode .quick-bar,
+    body.focus-mode .schedule-timeline-section,
+    body.focus-mode .schedule-section,
+    body.focus-mode .list-section-header,
+    body.focus-mode .alarm-row.disabled,
+    body.focus-mode .empty-state {
+      display: none !important
+    }
+
+    body.focus-mode .page {
+      width: 100%;
+      max-width: 780px;
+      padding-inline: 24px
+    }
+
+    body.focus-mode main {
+      justify-content: center;
+      padding: 32px 0
+    }
+
+    body.focus-mode .list-section {
+      margin-top: 40px
+    }
+
+    body.focus-mode #active-alarms-section.is-empty {
+      display: none
+    }
+
+    dialog {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 28px;
+      width: min(calc(100% - 32px), 420px);
+      background: #ffffff;
+      color: var(--ink);
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.08)
+    }
+
+    dialog::backdrop {
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(4px)
+    }
+
+    .dialog-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px
+    }
+
+    .dialog-header h3 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 500;
+      letter-spacing: -0.02em
+    }
+
+    .dialog-close {
+      background: none;
+      border: none;
+      font-size: 20px;
+      line-height: 1;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 4px
+    }
+
+    .dialog-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      gap: 10px
+    }
+
+    .dialog-footer-right {
+      display: flex;
+      gap: 8px;
+      margin-left: auto
+    }
+
+    .dialog-footer-left {
+      display: flex;
+      gap: 8px
+    }
+
+    .ringing-dialog {
+      text-align: center;
+      border-color: var(--accent)
+    }
+
+    .ringing-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin: 0 auto 16px;
+      animation: pulseRing 1.2s infinite
+    }
+
+    @keyframes pulseRing {
+      0% {
+        box-shadow: 0 0 0 0 rgba(228, 92, 66, 0.45)
+      }
+
+      70% {
+        box-shadow: 0 0 0 14px rgba(228, 92, 66, 0)
+      }
+
+      100% {
+        box-shadow: 0 0 0 0 rgba(228, 92, 66, 0)
+      }
+    }
+
+    .ringing-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 24px
+    }
+
+    @media (max-width:600px) {
+      .page {
+        width: calc(100% - 32px)
+      }
+
+      .form-grid {
+        grid-template-columns: 1fr
+      }
+
+      .clock {
+        font-size: clamp(48px, 14.5vw, 76px)
+      }
+
+      .alarm-top {
+        flex-wrap: wrap
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="page">
+    <header>
+      <div class="logo">ALARM/<span>EL</span></div>
+      <div class="header-actions">
+        <span class="header-note" id="current-date-badge">Loading date...</span>
+        <button type="button" class="pill-btn" onclick="testAudio()">Test sound</button>
+      </div>
+    </header>
+    <main>
+      <section class="hero">
+        <p class="eyebrow">Current local time</p>
+        <div class="clock-wrap" onclick="toggleFocusMode()" role="button" tabindex="0"
+          title="Click to toggle focus mode (F)">
+          <div class="clock" id="live-clock">00:00:00</div>
+          <span class="clock-ampm" id="live-clock-ampm">AM</span>
+        </div>
+        <div class="timezone-line" id="live-timezone">Detecting timezone...</div>
+      </section>
+      <section class="list-section schedule-timeline-section" aria-labelledby="schedule-timeline-heading">
+        <div class="list-section-header">
+          <h2 id="schedule-timeline-heading">Day timeline</h2>
+          <div class="list-section-actions">
+            <button type="button" class="text-link" id="schedule-timeline-toggle" aria-expanded="false"
+              onclick="toggleScheduleTimeline()">Expand</button>
+          </div>
+        </div>
+        <div class="schedule-timeline" id="schedule-timeline"></div>
+      </section>
+      <section class="list-section schedule-section" aria-labelledby="schedule-heading">
+        <div class="list-section-header">
+          <h2 id="schedule-heading">Schedule</h2>
+          <div class="list-section-actions">
+            <button type="button" class="pill-btn primary" onclick="openScheduleModal()">+ Add schedule</button>
+          </div>
+        </div>
+        <div id="schedules-container"></div>
+      </section>
+      <section class="list-section" id="active-alarms-section">
+        <div class="list-section-header">
+          <h2>Alarms</h2>
+          <div class="list-section-actions">
+            <span id="alarm-count-badge">0 active</span>
+            <button type="button" class="text-link" id="clear-all-btn" onclick="clearAllAlarms()"
+              style="display: none;">Clear all</button>
+            <button type="button" class="pill-btn primary" onclick="openAddAlarmModal()">+ Add alarm</button>
+          </div>
+        </div>
+        <div class="quick-bar" role="group" aria-label="Quick timers">
+          <button type="button" class="pill-btn" onclick="addPresetAlarm(1)">+1 min</button>
+          <button type="button" class="pill-btn" onclick="addPresetAlarm(5)">+5 min</button>
+          <button type="button" class="pill-btn" onclick="addPresetAlarm(15)">+15 min</button>
+          <button type="button" class="pill-btn" onclick="addPresetAlarm(30)">+30 min</button>
+        </div>
+        <div id="alarms-container"></div>
+      </section>
+    </main>
+    <footer>Click the time to enter focus mode · Press F to toggle · Esc to exit</footer>
+  </div>
+  <dialog id="add-alarm-modal">
+    <div class="dialog-header">
+      <h3>Add alarm</h3>
+      <button type="button" class="dialog-close" onclick="closeAddAlarmModal()" aria-label="Close">&times;</button>
+    </div>
+    <form id="custom-alarm-form" onsubmit="handleCustomAlarmSubmit(event)">
+      <div class="form-grid">
+        <div class="field">
+          <label for="alarm-time-input">Time (HH:MM:SS)</label>
+          <input type="time" step="1" id="alarm-time-input" class="minimal-input" required />
+        </div>
+        <div class="field">
+          <label for="alarm-label-input">Label</label>
+          <input type="text" id="alarm-label-input" placeholder="e.g. Get Ready" class="minimal-input" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="repeat-preset-select">Repeat</label>
+        <select id="repeat-preset-select" onchange="handlePresetChange(this.value, 'custom')" class="minimal-select">
+          <option value="once">Once</option>
+          <option value="daily">Every day</option>
+          <option value="weekdays">Weekdays (Mon – Fri)</option>
+          <option value="custom">Custom days</option>
+        </select>
+        <div class="days-row">
+          <button type="button" data-day="0" onclick="toggleDayButton(this)" class="day-pill day-btn">S</button>
+          <button type="button" data-day="1" onclick="toggleDayButton(this)" class="day-pill day-btn">M</button>
+          <button type="button" data-day="2" onclick="toggleDayButton(this)" class="day-pill day-btn">T</button>
+          <button type="button" data-day="3" onclick="toggleDayButton(this)" class="day-pill day-btn">W</button>
+          <button type="button" data-day="4" onclick="toggleDayButton(this)" class="day-pill day-btn">T</button>
+          <button type="button" data-day="5" onclick="toggleDayButton(this)" class="day-pill day-btn">F</button>
+          <button type="button" data-day="6" onclick="toggleDayButton(this)" class="day-pill day-btn">S</button>
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="pill-btn" onclick="closeAddAlarmModal()">Cancel</button>
+        <div class="dialog-footer-right">
+          <button type="submit" class="pill-btn primary">Set alarm</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="edit-modal">
+    <div class="dialog-header">
+      <h3>Edit alarm</h3>
+      <button type="button" class="dialog-close" onclick="closeEditModal()" aria-label="Close">&times;</button>
+    </div>
+    <form id="edit-alarm-form" onsubmit="handleEditAlarmSubmit(event)">
+      <input type="hidden" id="edit-alarm-id" />
+      <div class="form-grid">
+        <div class="field">
+          <label for="edit-time-input">Time</label>
+          <input type="time" step="1" id="edit-time-input" class="minimal-input" required />
+        </div>
+        <div class="field">
+          <label for="edit-label-input">Label</label>
+          <input type="text" id="edit-label-input" class="minimal-input" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="edit-preset-select">Repeat</label>
+        <select id="edit-preset-select" onchange="handlePresetChange(this.value, 'edit')" class="minimal-select">
+          <option value="once">Once</option>
+          <option value="daily">Every day</option>
+          <option value="weekdays">Weekdays (Mon – Fri)</option>
+          <option value="custom">Custom days</option>
+        </select>
+        <div class="days-row">
+          <button type="button" data-day="0" onclick="toggleDayButton(this)" class="day-pill edit-day-btn">S</button>
+          <button type="button" data-day="1" onclick="toggleDayButton(this)" class="day-pill edit-day-btn">M</button>
+          <button type="button" data-day="2" onclick="toggleDayButton(this)" class="day-pill edit-day-btn">T</button>
+          <button type="button" data-day="3" onclick="toggleDayButton(this)" class="day-pill edit-day-btn">W</button>
+          <button type="button" data-day="4" onclick="toggleDayButton(this)" class="day-pill edit-day-btn">T</button>
+          <button type="button" data-day="5" onclick="toggleDayButton(this)" class="day-pill edit-day-btn">F</button>
+          <button type="button" data-day="6" onclick="toggleDayButton(this)" class="day-pill edit-day-btn">S</button>
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="pill-btn danger" onclick="deleteCurrentEditAlarm()">Delete</button>
+        <div class="dialog-footer-right">
+          <button type="button" class="pill-btn" onclick="closeEditModal()">Cancel</button>
+          <button type="submit" class="pill-btn primary">Save</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="schedule-modal">
+    <div class="dialog-header">
+      <h3 id="schedule-dialog-title">Schedule</h3>
+      <button type="button" class="dialog-close" onclick="closeScheduleModal()" aria-label="Close">&times;</button>
+    </div>
+    <form id="schedule-form" onsubmit="handleScheduleSubmit(event)">
+      <input type="hidden" id="schedule-id" />
+      <div class="field" style="margin-bottom: 16px;">
+        <label for="schedule-name-input">Name (optional)</label>
+        <input type="text" id="schedule-name-input" placeholder="e.g. User Meeting" class="minimal-input" maxlength="40" />
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="schedule-start-input">Start</label>
+          <input type="time" id="schedule-start-input" class="minimal-input" required
+            oninput="document.getElementById('schedule-end-input').setCustomValidity('')" />
+        </div>
+        <div class="field">
+          <label for="schedule-end-input">End</label>
+          <input type="time" id="schedule-end-input" class="minimal-input" required
+            oninput="this.setCustomValidity('')" />
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <div class="dialog-footer-left">
+          <button type="button" class="pill-btn danger" id="delete-schedule-btn" onclick="deleteSchedule()"
+            style="display: none;">Delete</button>
+          <button type="button" class="pill-btn" onclick="closeScheduleModal()">Cancel</button>
+        </div>
+        <div class="dialog-footer-right">
+          <button type="submit" class="pill-btn primary">Save schedule</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="confirm-modal">
+    <div class="dialog-header">
+      <h3>Clear all alarms?</h3>
+      <button type="button" class="dialog-close" onclick="closeConfirmModal()" aria-label="Close">&times;</button>
+    </div>
+    <p style="margin: 0; font-size: 13px; color: var(--muted); line-height: 1.6;">
+      This will remove all active and scheduled alarms.
+    </p>
+    <div class="dialog-footer">
+      <div class="dialog-footer-right">
+        <button type="button" class="pill-btn" onclick="closeConfirmModal()">Cancel</button>
+        <button type="button" class="pill-btn danger" onclick="confirmClearAllAlarms()">Clear all</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="alarm-trigger-modal" class="ringing-dialog">
+    <div class="ringing-dot"></div>
+    <p class="eyebrow" style="margin-bottom: 6px;">Time reached</p>
+    <h3 id="triggered-alarm-title" style="margin: 0 0 8px; font-size: 22px; font-weight: 500;">Alarm</h3>
+    <p id="triggered-alarm-sub" style="margin: 0; font-size: 13px; color: var(--muted);">00:00:00</p>
+    <div class="ringing-actions">
+      <button type="button" class="pill-btn" onclick="snoozeTriggeredAlarm()">Snooze 5m</button>
+      <button type="button" class="pill-btn primary" onclick="dismissTriggeredAlarm()">Dismiss</button>
+    </div>
+  </dialog>
+  <script>
+    "use strict";
+    let alarms = [];
+    let audioCtx = null;
+    let activeRingtoneInterval = null;
+    let currentTriggeredAlarmId = null;
+    let isFocusMode = false;
+    const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const $ = (id) => document.getElementById(id);
+    const timeString = (date) => [date.getHours(), date.getMinutes(), date.getSeconds()].map(v => String(v).padStart(2, "0")).join(":");
+    function nextTarget(time, now = new Date()) {
+      const [h, m, s = 0] = time.split(":").map(Number);
+      const target = new Date(now);
+      target.setHours(h, m, s, 0);
+      if (target <= now) target.setDate(target.getDate() + 1);
+      return target;
+    }
+    let schedules = [{ id: 1, name: "Workday", start: "08:00", end: "17:00" }];
+    let nextScheduleId = 2;
+    let isScheduleTimelineExpanded = false;
+    const editDialog = $("edit-modal");
+    const addAlarmDialog = $("add-alarm-modal");
+    const scheduleDialog = $("schedule-modal");
+    const confirmDialog = $("confirm-modal");
+    const triggerDialog = $("alarm-trigger-modal");
+    // --- Focus Mode ---
+    function toggleFocusMode(forcedState) {
+      isFocusMode = typeof forcedState === "boolean" ? forcedState : !isFocusMode;
+      document.body.classList.toggle("focus-mode", isFocusMode);
+      renderAlarms();
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.target.matches("input, textarea, select") || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        toggleFocusMode();
+      } else if (e.key === "Escape" && isFocusMode) {
+        toggleFocusMode(false);
+      }
+    });
+    // --- Alarm Creation ---
+    function openAddAlarmModal() {
+      setDefaultInputTime();
+      addAlarmDialog.showModal();
+    }
+    const closeAddAlarmModal = () => addAlarmDialog.close();
+    // --- Initialization ---
+    window.onload = function () {
+      loadStoredSchedules();
+      updateClock();
+      setInterval(updateClock, 1000);
+    };
+    function setDefaultInputTime() {
+      const now = new Date();
+      now.setMinutes(now.getMinutes() + 10);
+      $("alarm-time-input").value = timeString(now);
+    }
+    // --- Schedules ---
+    function loadStoredSchedules() {
+      try {
+        const saved = JSON.parse(localStorage.getItem("desktop_work_hours"));
+        if (Array.isArray(saved)) {
+          schedules = saved.filter((schedule) =>
+            schedule && typeof schedule.name === "string" && schedule.start && schedule.end
+          ).map((schedule, index) => ({
+            id: Number.isInteger(schedule.id) ? schedule.id : index + 1,
+            name: schedule.name,
+            start: schedule.start,
+            end: schedule.end
+          }));
+        } else if (saved?.start && saved?.end) {
+          schedules = [{ id: 1, name: "Workday", start: saved.start, end: saved.end }];
+        }
+      } catch (error) {
+        console.warn("Could not load saved schedules.", error);
+      }
+      nextScheduleId = Math.max(0, ...schedules.map((schedule) => schedule.id)) + 1;
+      renderSchedules();
+    }
+    function saveSchedules() {
+      localStorage.setItem("desktop_work_hours", JSON.stringify(schedules));
+      renderSchedules();
+    }
+    function openScheduleModal(id) {
+      const schedule = schedules.find((item) => item.id === id);
+      $("schedule-dialog-title").textContent = schedule ? "Edit schedule" : "Add schedule";
+      $("schedule-id").value = schedule ? schedule.id : "";
+      $("schedule-name-input").value = schedule ? schedule.name : "";
+      $("schedule-start-input").value = schedule ? schedule.start : "08:00";
+      $("schedule-end-input").value = schedule ? schedule.end : "17:00";
+      $("delete-schedule-btn").style.display = schedule ? "inline" : "none";
+      scheduleDialog.showModal();
+    }
+    const closeScheduleModal = () => scheduleDialog.close();
+    function handleScheduleSubmit(e) {
+      e.preventDefault();
+      const id = parseInt($("schedule-id").value, 10);
+      const schedule = schedules.find((item) => item.id === id);
+      const name = $("schedule-name-input").value.trim();
+      const startVal = $("schedule-start-input").value;
+      const endVal = $("schedule-end-input").value;
+      if (startVal === endVal) {
+        $("schedule-end-input").setCustomValidity("End time must be different from start time.");
+        $("schedule-end-input").reportValidity();
+        return;
+      }
+      const scheduleName = name || `Schedule ${schedule ? schedule.id : nextScheduleId}`;
+      if (schedule) Object.assign(schedule, { name: scheduleName, start: startVal, end: endVal });
+      else schedules.push({ id: nextScheduleId++, name: scheduleName, start: startVal, end: endVal });
+      saveSchedules();
+      closeScheduleModal();
+    }
+    function deleteSchedule() {
+      const id = parseInt($("schedule-id").value, 10);
+      schedules = schedules.filter((schedule) => schedule.id !== id);
+      saveSchedules();
+      closeScheduleModal();
+    }
+    function format12Hour(timeStr, includeSeconds = true) {
+      const parts = timeStr.split(":");
+      let h = parseInt(parts[0], 10);
+      const m = parts[1];
+      const s = parts[2] !== undefined ? parts[2] : "00";
+      const ampm = h >= 12 ? "PM" : "AM";
+      h = h % 12 || 12;
+      return includeSeconds
+        ? `${String(h).padStart(2, "0")}:${m}:${s} ${ampm}`
+        : `${String(h).padStart(2, "0")}:${m} ${ampm}`;
+    }
+    function renderSchedules() {
+      const container = $("schedules-container");
+      container.replaceChildren();
+      renderScheduleTimeline();
+      if (schedules.length === 0) {
+        container.innerHTML = `<div class="empty-state">No schedules yet. Add one to track a time block.</div>`;
+        return;
+      }
+      schedules.forEach((schedule) => {
+        const element = document.createElement("div");
+        element.className = "alarm-row schedule-row";
+        element.tabIndex = 0;
+        element.setAttribute("role", "button");
+        element.setAttribute("aria-label", `Edit ${schedule.name} schedule`);
+        element.innerHTML = `
+          <div class="alarm-top">
+            <div class="alarm-info"><span class="alarm-title"></span></div>
+            <span class="alarm-time"></span>
+          </div>
+          <div class="thin-track">
+            <div class="thin-fill"></div>
+          </div>
+          <div class="alarm-bottom">
+            <span class="schedule-status"></span>
+            <span class="schedule-remaining"></span>
+          </div>`;
+        element.querySelector(".alarm-title").textContent = schedule.name;
+        element.querySelector(".alarm-time").textContent =
+          `${format12Hour(schedule.start, false)} – ${format12Hour(schedule.end, false)}`;
+        element.onclick = () => openScheduleModal(schedule.id);
+        element.onkeydown = (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            openScheduleModal(schedule.id);
+          }
+        };
+        element.dataset.scheduleId = schedule.id;
+        container.appendChild(element);
+      });
+      updateScheduleProgress(new Date());
+    }
+    function toggleScheduleTimeline() {
+      isScheduleTimelineExpanded = !isScheduleTimelineExpanded;
+      renderScheduleTimeline();
+    }
+    function getTodaysAlarms(now) {
+      return alarms.filter((alarm) => {
+        if (alarm.repeatDays?.length) return alarm.repeatDays.includes(now.getDay());
+        const alarmDate = new Date(alarm.targetTimestamp);
+        return alarmDate.getFullYear() === now.getFullYear()
+          && alarmDate.getMonth() === now.getMonth()
+          && alarmDate.getDate() === now.getDate();
+      }).sort((a, b) => a.targetTime.localeCompare(b.targetTime));
+    }
+    function createTimelineRow(labelText, detailText, rowSchedules, rowAlarms) {
+      const row = document.createElement("div");
+      row.className = "schedule-timeline-row";
+      const label = document.createElement("div");
+      const name = document.createElement("span");
+      name.className = "schedule-timeline-name";
+      name.textContent = labelText;
+      const detail = document.createElement("span");
+      detail.className = "schedule-timeline-time";
+      detail.textContent = detailText;
+      label.append(name, detail);
+
+      const track = document.createElement("div");
+      track.className = "schedule-timeline-track";
+      track.setAttribute("role", "group");
+      track.setAttribute("aria-label", `${labelText} timeline`);
+      rowSchedules.forEach((schedule) => {
+        const [startHour, startMinute] = schedule.start.split(":").map(Number);
+        const [endHour, endMinute] = schedule.end.split(":").map(Number);
+        const startMinutes = startHour * 60 + startMinute;
+        const endMinutes = endHour * 60 + endMinute;
+        const addBar = (left, width) => {
+          const bar = document.createElement("span");
+          bar.className = "schedule-timeline-bar";
+          bar.title = `${schedule.name}: ${format12Hour(schedule.start, false)} – ${format12Hour(schedule.end, false)}`;
+          bar.style.left = `${left}%`;
+          bar.style.width = `${width}%`;
+          track.appendChild(bar);
+        };
+        if (endMinutes > startMinutes) {
+          addBar(startMinutes / 1440 * 100, (endMinutes - startMinutes) / 1440 * 100);
+        } else {
+          addBar(startMinutes / 1440 * 100, (1440 - startMinutes) / 1440 * 100);
+          addBar(0, endMinutes / 1440 * 100);
+        }
+      });
+      const alarmLaneEnds = [];
+      const alarmMarkers = [];
+      rowAlarms.forEach((alarm) => {
+        const [hour, minute, second = 0] = alarm.targetTime.split(":").map(Number);
+        const timeInMinutes = hour * 60 + minute + second / 60;
+        const marker = document.createElement("button");
+        marker.type = "button";
+        marker.className = `schedule-timeline-alarm${alarm.enabled ? "" : " disabled"}`;
+        marker.title = `${alarm.label} · ${format12Hour(alarm.targetTime, false)}${alarm.enabled ? "" : " · Off"}`;
+        marker.setAttribute("aria-label", `Edit ${alarm.label} alarm at ${format12Hour(alarm.targetTime, false)}`);
+        let lane = alarmLaneEnds.findIndex((lastTime) => timeInMinutes - lastTime >= 70);
+        if (lane === -1) lane = alarmLaneEnds.length;
+        alarmLaneEnds[lane] = timeInMinutes;
+        marker.style.left = `${timeInMinutes / 1440 * 100}%`;
+        marker.onclick = () => openEditModal(alarm.id);
+        track.appendChild(marker);
+        alarmMarkers.push({ marker, lane });
+      });
+      if (alarmMarkers.length > 0) {
+        const trackHeight = Math.max(24, 8 + alarmLaneEnds.length * 8);
+        const topOffset = (trackHeight - 2 - alarmLaneEnds.length * 8) / 2;
+        track.style.height = `${trackHeight}px`;
+        alarmMarkers.forEach(({ marker, lane }) => {
+          marker.style.top = `${topOffset + lane * 8}px`;
+        });
+      }
+
+      const nowMarker = document.createElement("span");
+      nowMarker.className = "schedule-timeline-now";
+      nowMarker.setAttribute("aria-hidden", "true");
+      track.appendChild(nowMarker);
+      row.append(label, track);
+      return row;
+    }
+    function renderScheduleTimeline() {
+      const container = $("schedule-timeline");
+      const now = new Date();
+      const todaysAlarms = getTodaysAlarms(now);
+      const dayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+      const signature = JSON.stringify({
+        dayKey,
+        expanded: isScheduleTimelineExpanded,
+        schedules: schedules.map(({ id, name, start, end }) => [id, name, start, end]),
+        alarms: alarms.map(({ id, label, targetTime, targetTimestamp, enabled, repeatDays }) =>
+          [id, label, targetTime, targetTimestamp, enabled, repeatDays])
+      });
+      const toggle = $("schedule-timeline-toggle");
+      toggle.textContent = isScheduleTimelineExpanded ? "Collapse" : "Expand";
+      toggle.setAttribute("aria-expanded", String(isScheduleTimelineExpanded));
+      toggle.disabled = schedules.length === 0 && todaysAlarms.length === 0;
+      container.dataset.dayKey = dayKey;
+      if (container.dataset.signature === signature) {
+        updateScheduleTimeline(now);
+        return;
+      }
+      container.dataset.signature = signature;
+      container.replaceChildren();
+      if (schedules.length === 0 && todaysAlarms.length === 0) {
+        container.innerHTML = `<div class="empty-state">No schedules or alarms for today.</div>`;
+        return;
+      }
+
+      const axis = document.createElement("div");
+      axis.className = "schedule-timeline-axis";
+      axis.setAttribute("aria-hidden", "true");
+      axis.innerHTML = `
+        <div></div>
+        <div class="schedule-timeline-axis-labels">
+          <span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>12 AM</span>
+        </div>`;
+      container.appendChild(axis);
+
+      if (isScheduleTimelineExpanded) {
+        schedules.forEach((schedule) => {
+          container.appendChild(createTimelineRow(
+            schedule.name,
+            `${format12Hour(schedule.start, false)} – ${format12Hour(schedule.end, false)}`,
+            [schedule],
+            []
+          ));
+        });
+        if (todaysAlarms.length > 0) {
+          const alarmCount = `${todaysAlarms.length} alarm${todaysAlarms.length === 1 ? "" : "s"} today`;
+          container.appendChild(createTimelineRow("Alarms", alarmCount, [], todaysAlarms));
+        }
+      } else {
+        const details = [];
+        if (schedules.length > 0) {
+          details.push(`${schedules.length} schedule${schedules.length === 1 ? "" : "s"}`);
+        }
+        if (todaysAlarms.length > 0) {
+          details.push(`${todaysAlarms.length} alarm${todaysAlarms.length === 1 ? "" : "s"}`);
+        }
+        container.appendChild(createTimelineRow("Today", details.join(" · "), schedules, todaysAlarms));
+      }
+      updateScheduleTimeline(now);
+    }
+    function updateScheduleTimeline(now) {
+      const minutes = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+      const position = `${minutes / 1440 * 100}%`;
+      document.querySelectorAll(".schedule-timeline-now").forEach((marker) => {
+        marker.style.left = position;
+      });
+    }
+    // --- Clock & Progress Engine ---
+    function updateClock() {
+      const now = new Date();
+      let hours = now.getHours();
+      const ampm = hours >= 12 ? "PM" : "AM";
+      hours = hours % 12 || 12;
+      $("live-clock").textContent =
+        `${String(hours).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+      $("live-clock-ampm").textContent = ampm;
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      $("live-timezone").textContent = tz.replace(/_/g, " ");
+      $("current-date-badge").textContent =
+        now.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+      updateScheduleProgress(now);
+      checkAlarms(now);
+    }
+    function updateScheduleProgress(now) {
+      updateScheduleTimeline(now);
+      schedules.forEach((schedule) => {
+        const [sH, sM] = schedule.start.split(":").map(Number);
+        const [eH, eM] = schedule.end.split(":").map(Number);
+        const startObj = new Date(now);
+        startObj.setHours(sH, sM, 0, 0);
+        const endObj = new Date(now);
+        endObj.setHours(eH, eM, 0, 0);
+        const startMinutes = sH * 60 + sM;
+        const endMinutes = eH * 60 + eM;
+        if (endMinutes <= startMinutes) {
+          if (now >= startObj) endObj.setDate(endObj.getDate() + 1);
+          else if (now < endObj) startObj.setDate(startObj.getDate() - 1);
+          else endObj.setDate(endObj.getDate() + 1);
+        }
+        const element = document.querySelector(`[data-schedule-id="${schedule.id}"]`);
+        if (!element) return;
+        const fillEl = element.querySelector(".thin-fill");
+        const statusEl = element.querySelector(".schedule-status");
+        const remainEl = element.querySelector(".schedule-remaining");
+        let pct = 0;
+        if (now < startObj) {
+          statusEl.textContent = "Starts soon";
+          remainEl.textContent = `In ${formatDuration(startObj - now)}`;
+        } else if (now >= endObj) {
+          pct = 100;
+          statusEl.textContent = "Completed · 100%";
+          remainEl.textContent = "Complete";
+        } else {
+          const total = endObj - startObj;
+          const elapsed = now - startObj;
+          pct = Math.min(100, Math.max(0, Math.floor((elapsed / total) * 100)));
+          statusEl.textContent = `${pct}% elapsed`;
+          remainEl.textContent = `${formatDuration(endObj - now)} remaining`;
+        }
+        fillEl.style.width = `${pct}%`;
+      });
+    }
+    function formatDuration(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const d = Math.floor(totalSec / 86400);
+      const h = Math.floor((totalSec % 86400) / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      if (d > 0) return `${d}d ${h}h ${m}m`;
+      if (h > 0) return `${h}h ${m}m ${s}s`;
+      return `${m}m ${s}s`;
+    }
+    // --- Day Selection Helpers ---
+    function toggleDayButton(btn) {
+      btn.classList.toggle("active");
+    }
+    function getSelectedDays(selector) {
+      return Array.from(document.querySelectorAll(selector))
+        .filter((btn) => btn.classList.contains("active"))
+        .map((btn) => parseInt(btn.getAttribute("data-day"), 10));
+    }
+    function setSelectedDays(selector, daysArray) {
+      document.querySelectorAll(selector).forEach((btn) => {
+        const dayNum = parseInt(btn.getAttribute("data-day"), 10);
+        btn.classList.toggle("active", daysArray.includes(dayNum));
+      });
+    }
+    function handlePresetChange(val, mode) {
+      const selector = mode === "edit" ? ".edit-day-btn" : ".day-btn";
+      if (val === "once") setSelectedDays(selector, []);
+      else if (val === "daily") setSelectedDays(selector, [0, 1, 2, 3, 4, 5, 6]);
+      else if (val === "weekdays") setSelectedDays(selector, [1, 2, 3, 4, 5]);
+    }
+    // --- Alarm CRUD ---
+    function addPresetAlarm(minutesToAdd) {
+      const now = new Date();
+      const targetDate = new Date(now.getTime() + minutesToAdd * 60 * 1000);
+      alarms.push({
+        id: Date.now(),
+        label: `${minutesToAdd}-minute timer`,
+        targetTime: timeString(targetDate),
+        targetTimestamp: targetDate.getTime(),
+        startTimestamp: now.getTime(),
+        repeatDays: [],
+        enabled: true
+      });
+      renderAlarms();
+    }
+    function handleCustomAlarmSubmit(e) {
+      e.preventDefault();
+      const timeVal = $("alarm-time-input").value;
+      const labelVal = $("alarm-label-input").value.trim() || "Alarm";
+      const repeatDays = getSelectedDays(".day-btn");
+      if (!timeVal) return;
+      const now = new Date();
+      const targetDate = nextTarget(timeVal, now);
+      alarms.push({
+        id: Date.now(),
+        label: labelVal,
+        targetTime: timeVal,
+        targetTimestamp: targetDate.getTime(),
+        startTimestamp: now.getTime(),
+        repeatDays,
+        enabled: true
+      });
+      $("alarm-label-input").value = "";
+      closeAddAlarmModal();
+      renderAlarms();
+    }
+    function renderAlarms(refreshTimeline = true) {
+      const container = $("alarms-container");
+      const countBadge = $("alarm-count-badge");
+      const clearBtn = $("clear-all-btn");
+      const section = $("active-alarms-section");
+      if (refreshTimeline) renderScheduleTimeline();
+      const activeCount = alarms.filter((a) => a.enabled).length;
+      countBadge.textContent = `${activeCount} active`;
+      clearBtn.style.display = alarms.length > 0 ? "inline" : "none";
+      const list = isFocusMode ? alarms.filter((a) => a.enabled) : [...alarms];
+      list.sort((a, b) => a.targetTimestamp - b.targetTimestamp);
+      section.classList.toggle("is-empty", list.length === 0);
+      if (list.length === 0) {
+        container.innerHTML = `<div class="empty-state">No alarms set. Use a quick timer above or add an alarm.</div>`;
+        return;
+      }
+      const emptyEl = container.querySelector(".empty-state");
+      if (emptyEl) container.innerHTML = "";
+      const now = Date.now();
+      const existing = new Map();
+      container.querySelectorAll("[data-alarm-id]").forEach((el) => {
+        existing.set(parseInt(el.getAttribute("data-alarm-id"), 10), el);
+      });
+      const currentIds = new Set(list.map((a) => a.id));
+      existing.forEach((el, id) => {
+        if (!currentIds.has(id)) el.remove();
+      });
+      list.forEach((alarm, index) => {
+        const total = Math.max(1, alarm.targetTimestamp - alarm.startTimestamp);
+        const remaining = alarm.targetTimestamp - now;
+        const elapsed = now - alarm.startTimestamp;
+        let pct = alarm.enabled ? Math.min(100, Math.max(0, Math.floor((elapsed / total) * 100))) : 0;
+        const isUrgent = pct >= 85;
+        let repeatText = "Once";
+        if (alarm.repeatDays?.length) {
+          if (alarm.repeatDays.length === 7) repeatText = "Daily";
+          else if (alarm.repeatDays.length === 5 && !alarm.repeatDays.includes(0) && !alarm.repeatDays.includes(6)) {
+            repeatText = "Mon – Fri";
+          } else {
+            repeatText = alarm.repeatDays.map((d) => DAY_NAMES[d]).join(", ");
+          }
+        }
+        const remainingText = !alarm.enabled
+          ? "Off"
+          : remaining <= 0
+            ? "Ringing"
+            : `In ${formatDuration(remaining)}`;
+        let row = existing.get(alarm.id);
+        if (!row) {
+          row = document.createElement("div");
+          row.setAttribute("data-alarm-id", alarm.id);
+          row.onclick = () => openEditModal(alarm.id);
+          row.innerHTML = `
+            <div class="alarm-top">
+              <div class="alarm-info">
+                <span class="alarm-title"></span>
+                <span class="alarm-repeat"></span>
+              </div>
+              <div class="alarm-controls">
+                <span class="alarm-time"></span>
+                <button type="button" class="state-pill" onclick="event.stopPropagation(); toggleAlarm(${alarm.id})"></button>
+              </div>
+            </div>
+            <div class="thin-track">
+              <div class="thin-fill"></div>
+            </div>
+            <div class="alarm-bottom">
+              <span class="alarm-remaining"></span>
+              <span class="alarm-pct"></span>
+            </div>
+          `;
+        }
+        row.className = `alarm-row${alarm.enabled ? "" : " disabled"}`;
+        row.querySelector(".alarm-title").textContent = alarm.label;
+        row.querySelector(".alarm-repeat").textContent = `· ${repeatText}`;
+        row.querySelector(".alarm-time").textContent = format12Hour(alarm.targetTime);
+        const pill = row.querySelector(".state-pill");
+        pill.textContent = alarm.enabled ? "On" : "Off";
+        pill.className = `state-pill${alarm.enabled ? " on" : ""}`;
+        const fill = row.querySelector(".thin-fill");
+        fill.style.width = `${pct}%`;
+        fill.className = `thin-fill${isUrgent ? " urgent" : ""}`;
+        row.querySelector(".alarm-remaining").textContent = remainingText;
+        row.querySelector(".alarm-pct").textContent = alarm.enabled ? `${pct}%` : "";
+        if (container.children[index] !== row) {
+          container.insertBefore(row, container.children[index] || null);
+        }
+      });
+    }
+    function checkAlarms(now) {
+      let timelineChanged = false;
+      const dayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+      const dayChanged = $("schedule-timeline").dataset.dayKey !== dayKey;
+      alarms.forEach((alarm) => {
+        if (!alarm.enabled) return;
+        if (now.getTime() >= alarm.targetTimestamp) {
+          timelineChanged = true;
+          triggerAlarm(alarm);
+          if (alarm.repeatDays?.length) {
+            const [h, m, s = 0] = alarm.targetTime.split(":").map(Number);
+            const nextDate = new Date(now);
+            nextDate.setDate(nextDate.getDate() + 1);
+            nextDate.setHours(h, m, s, 0);
+            while (!alarm.repeatDays.includes(nextDate.getDay())) {
+              nextDate.setDate(nextDate.getDate() + 1);
+            }
+            alarm.targetTimestamp = nextDate.getTime();
+            alarm.startTimestamp = now.getTime();
+          } else {
+            alarm.enabled = false;
+          }
+        }
+      });
+      renderAlarms(timelineChanged || dayChanged);
+    }
+    function toggleAlarm(id) {
+      const alarm = alarms.find((a) => a.id === id);
+      if (!alarm) return;
+      alarm.enabled = !alarm.enabled;
+      if (alarm.enabled) {
+        const now = new Date();
+        alarm.targetTimestamp = nextTarget(alarm.targetTime, now).getTime();
+        alarm.startTimestamp = now.getTime();
+      }
+      renderAlarms();
+    }
+    // --- Ringing & Web Audio ---
+    function triggerAlarm(alarm) {
+      currentTriggeredAlarmId = alarm.id;
+      $("triggered-alarm-title").textContent = alarm.label || "Alarm";
+      $("triggered-alarm-sub").textContent = format12Hour(alarm.targetTime);
+      if (!triggerDialog.open) triggerDialog.showModal();
+      startRingtoneSound();
+    }
+    function dismissTriggeredAlarm() {
+      stopRingtoneSound();
+      if (triggerDialog.open) triggerDialog.close();
+      currentTriggeredAlarmId = null;
+    }
+    function snoozeTriggeredAlarm() {
+      stopRingtoneSound();
+      if (triggerDialog.open) triggerDialog.close();
+      if (currentTriggeredAlarmId) {
+        const alarm = alarms.find((a) => a.id === currentTriggeredAlarmId);
+        if (alarm) {
+          const now = Date.now();
+          alarm.enabled = true;
+          alarm.startTimestamp = now;
+          alarm.targetTimestamp = now + 5 * 60 * 1000;
+          renderAlarms();
+        }
+      }
+      currentTriggeredAlarmId = null;
+    }
+    function getAudioContext() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+    function playBeep(freq = 880, duration = 0.16) {
+      try {
+        const ctx = getAudioContext();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(0.25, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      } catch (e) { }
+    }
+    function startRingtoneSound() {
+      stopRingtoneSound();
+      let toggle = false;
+      activeRingtoneInterval = setInterval(() => {
+        playBeep(toggle ? 987.77 : 1318.51, 0.2);
+        toggle = !toggle;
+      }, 380);
+    }
+    function stopRingtoneSound() {
+      if (activeRingtoneInterval) {
+        clearInterval(activeRingtoneInterval);
+        activeRingtoneInterval = null;
+      }
+    }
+    function testAudio() {
+      playBeep(1046.5, 0.25);
+    }
+    // --- Edit & Confirm Modals ---
+    function openEditModal(id) {
+      const alarm = alarms.find((a) => a.id === id);
+      if (!alarm) return;
+      $("edit-alarm-id").value = alarm.id;
+      $("edit-label-input").value = alarm.label;
+      $("edit-time-input").value = alarm.targetTime;
+      let preset = "custom";
+      if (!alarm.repeatDays?.length) preset = "once";
+      else if (alarm.repeatDays.length === 7) preset = "daily";
+      else if (alarm.repeatDays.length === 5 && !alarm.repeatDays.includes(0) && !alarm.repeatDays.includes(6)) {
+        preset = "weekdays";
+      }
+      $("edit-preset-select").value = preset;
+      setSelectedDays(".edit-day-btn", alarm.repeatDays || []);
+      editDialog.showModal();
+    }
+    const closeEditModal = () => editDialog.close();
+    function handleEditAlarmSubmit(e) {
+      e.preventDefault();
+      const id = parseInt($("edit-alarm-id").value, 10);
+      const alarm = alarms.find((a) => a.id === id);
+      if (!alarm) return;
+      const timeVal = $("edit-time-input").value;
+      const labelVal = $("edit-label-input").value.trim() || "Alarm";
+      const repeatDays = getSelectedDays(".edit-day-btn");
+      const now = new Date();
+      const targetDate = nextTarget(timeVal, now);
+      alarm.label = labelVal;
+      alarm.targetTime = timeVal;
+      alarm.targetTimestamp = targetDate.getTime();
+      alarm.startTimestamp = now.getTime();
+      alarm.repeatDays = repeatDays;
+      alarm.enabled = true;
+      closeEditModal();
+      renderAlarms();
+    }
+    function deleteCurrentEditAlarm() {
+      const id = parseInt($("edit-alarm-id").value, 10);
+      alarms = alarms.filter((a) => a.id !== id);
+      closeEditModal();
+      renderAlarms();
+    }
+    function clearAllAlarms() {
+      if (alarms.length > 0) confirmDialog.showModal();
+    }
+    const closeConfirmModal = () => confirmDialog.close();
+    function confirmClearAllAlarms() {
+      alarms = [];
+      closeConfirmModal();
+      renderAlarms();
+    }
+  </script>
+</body>
+
+</html>

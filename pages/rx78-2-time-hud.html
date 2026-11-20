@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RX-78-2 // CORE BLOCK CHRONO HUD</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;600;700;800&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --rx-white: #F8F9FA;
+      --rx-blue: #0055A4;
+      --rx-red: #D9232E;
+      --rx-yellow: #F5B800;
+      --rx-dark: #1A1D24;
+      --rx-grid: rgba(26, 29, 36, 0.06);
+      --rx-surface: rgba(26, 29, 36, 0.08);
+      --rx-muted: rgba(26, 29, 36, 0.65);
+    }
+
+    /* Red Alert / Dark Cockpit Combat Theme */
+    body.alert-mode {
+      --rx-white: #101319;
+      --rx-dark: #F1F4F9;
+      --rx-grid: rgba(217, 35, 46, 0.14);
+      --rx-surface: rgba(241, 244, 249, 0.1);
+      --rx-muted: rgba(241, 244, 249, 0.65);
+    }
+
+    * {
+      border-radius: 0px !important;
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--rx-white);
+      /* Background grid plane driven smoothly by JS rAF lerping (no CSS transition stutter) */
+      background-position:
+        calc(50% + var(--grid-x, 0px)) calc(50% + var(--grid-y, 0px));
+      color: var(--rx-dark);
+      font-family: 'Chakra Petch', sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Subtle technical drafting grid */
+    .tech-grid-bg {
+      background-image:
+        linear-gradient(to right, var(--rx-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--rx-grid) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+
+    /* Corner tactical brackets */
+    .hud-bracket {
+      transition: border-color 0.14s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hud-bracket-tl {
+      border-top: 3px solid var(--rx-blue);
+      border-left: 3px solid var(--rx-blue);
+    }
+
+    .hud-bracket-tr {
+      border-top: 3px solid var(--rx-blue);
+      border-right: 3px solid var(--rx-blue);
+    }
+
+    .hud-bracket-bl {
+      border-bottom: 3px solid var(--rx-red);
+      border-left: 3px solid var(--rx-red);
+    }
+
+    .hud-bracket-br {
+      border-bottom: 3px solid var(--rx-red);
+      border-right: 3px solid var(--rx-red);
+    }
+
+    /* V-Fin impact flash accent */
+    .vfin-wing,
+    .vfin-core {
+      transition: background-color 0.14s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Reticle snap & V-Fin Yellow impact flash on center lock */
+    @keyframes reticleSnap {
+      0% {
+        transform: translate3d(var(--reticle-x, 0px), var(--reticle-y, 0px), 0) scale(1.06);
+      }
+
+      50% {
+        transform: translate3d(var(--reticle-x, 0px), var(--reticle-y, 0px), 0) scale(0.99);
+      }
+
+      100% {
+        transform: translate3d(var(--reticle-x, 0px), var(--reticle-y, 0px), 0) scale(1);
+      }
+    }
+
+    .reticle-locked {
+      animation: reticleSnap 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .reticle-impact-flash .hud-bracket {
+      border-color: var(--rx-yellow) !important;
+    }
+
+    .reticle-impact-flash .vfin-core {
+      background-color: var(--rx-yellow) !important;
+      transform: scale(1.25);
+    }
+
+    /* Custom sharp buttons */
+    .rx-btn {
+      transition: background-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
+    }
+
+    .rx-btn:active {
+      transform: translateY(1px);
+    }
+
+    #clockReadout:focus,
+    #clockReadout:focus-visible {
+      outline: none;
+      box-shadow: none;
+    }
+
+    /* Hide HUD state */
+    body.hud-hidden .hud-chrome {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .hud-chrome {
+      transition: opacity 0.22s ease;
+    }
+
+    /* Height- and ultra-wide-aware fluid clock scaling */
+    .clock-digit-scale {
+      font-size: clamp(2.75rem, min(14vw, 24vh), 9.5rem);
+    }
+
+    .clock-colon-scale {
+      font-size: clamp(2.2rem, min(11.5vw, 19.5vh), 7.5rem);
+    }
+
+    .clock-ms-scale {
+      font-size: clamp(1.1rem, min(3.4vw, 5.5vh), 2.25rem);
+    }
+
+    /* Optional CRT scanlines & subtle cockpit monitor vignette */
+    .crt-overlay {
+      background:
+        repeating-linear-gradient(to bottom,
+          rgba(26, 29, 36, 0.045) 0px,
+          rgba(26, 29, 36, 0.045) 1px,
+          transparent 1px,
+          transparent 3px),
+        radial-gradient(circle at center,
+          transparent 58%,
+          rgba(26, 29, 36, 0.14) 100%);
+      opacity: 0;
+      transition: opacity 0.22s ease;
+    }
+
+    body.crt-enabled .crt-overlay {
+      opacity: 1;
+    }
+
+    body.alert-mode.crt-enabled .crt-overlay {
+      background:
+        repeating-linear-gradient(to bottom,
+          rgba(217, 35, 46, 0.09) 0px,
+          rgba(217, 35, 46, 0.09) 1px,
+          transparent 1px,
+          transparent 3px),
+        radial-gradient(circle at center,
+          transparent 52%,
+          rgba(0, 0, 0, 0.45) 100%);
+    }
+
+    /* Newtype Flash diagonal psychomu flare */
+    @keyframes newtypeFlare {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) rotate(-24deg) scaleX(0.2);
+      }
+
+      35% {
+        opacity: 0.95;
+        transform: translate(-50%, -50%) rotate(-24deg) scaleX(1.15);
+      }
+
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) rotate(-24deg) scaleX(1.4);
+      }
+    }
+
+    .newtype-flash-active {
+      animation: newtypeFlare 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Adaptive theme helper classes */
+    .rx-text-main {
+      color: var(--rx-dark);
+    }
+
+    .rx-text-muted {
+      color: var(--rx-muted);
+    }
+
+    .rx-surface-btn {
+      background-color: var(--rx-surface);
+      color: var(--rx-dark);
+    }
+
+    .rx-surface-track {
+      background-color: var(--rx-surface);
+    }
+  </style>
+</head>
+
+<body class="tech-grid-bg relative w-screen h-screen flex flex-col justify-between touch-pan-y">
+
+  <!-- Fullscreen Speed-Line Canvas Layer -->
+  <canvas id="warpCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-10"></canvas>
+
+  <!-- Optional CRT Scanline & Cockpit Vignette Layer -->
+  <div id="crtOverlay" aria-hidden="true" class="crt-overlay fixed inset-0 w-full h-full pointer-events-none z-[25]">
+  </div>
+
+  <!-- Structural Gundam Armor Trim Bars (Top & Bottom) -->
+  <div class="fixed top-0 left-0 right-0 h-2 flex z-30 pointer-events-none">
+    <div class="w-1/4 bg-[#0055A4]"></div>
+    <div class="w-1/2 bg-[#1A1D24]"></div>
+    <div class="w-1/6 bg-[#F5B800]"></div>
+    <div class="w-1/12 bg-[#D9232E]"></div>
+  </div>
+  <div class="fixed bottom-0 left-0 right-0 h-1.5 flex z-30 pointer-events-none">
+    <div class="w-1/6 bg-[#D9232E]"></div>
+    <div class="w-2/3 bg-[#0055A4]"></div>
+    <div class="w-1/6 bg-[#F5B800]"></div>
+  </div>
+
+  <!-- Top Telemetry Header -->
+  <header class="hud-chrome relative z-20 w-full px-4 sm:px-8 pt-5 flex items-start justify-between gap-2">
+    <!-- Left Unit Designation & Chrono Mode Switcher -->
+    <div class="flex items-stretch gap-3">
+      <div id="headerAccentBar" class="w-2 bg-[#0055A4] transition-colors"></div>
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span
+            class="px-1.5 py-0.5 text-[10px] sm:text-xs font-bold tracking-widest bg-[#0055A4] text-[#F8F9FA]">E.F.S.F.</span>
+          <span class="text-xs sm:text-sm font-bold tracking-[0.18em] rx-text-main">RX-78-2 // CORE BLOCK</span>
+          <!-- Mode Selector: CLK (Clock) / CHR (Stopwatch) / TMR (Countdown) -->
+          <div class="flex items-center gap-1 ml-0 sm:ml-2">
+            <button data-mode="CLK"
+              class="mode-btn rx-btn px-2 py-0.5 text-[10px] font-mono-tech font-bold bg-[#0055A4] text-[#F8F9FA]">CLK</button>
+            <button data-mode="CHR"
+              class="mode-btn rx-btn px-2 py-0.5 text-[10px] font-mono-tech font-bold rx-surface-btn hover:bg-[#0055A4] hover:text-[#F8F9FA]">CHR</button>
+            <button data-mode="TMR"
+              class="mode-btn rx-btn px-2 py-0.5 text-[10px] font-mono-tech font-bold rx-surface-btn hover:bg-[#0055A4] hover:text-[#F8F9FA]">TMR</button>
+          </div>
+        </div>
+        <div class="mt-1 flex items-center gap-2.5 text-[10px] sm:text-xs font-mono-tech rx-text-muted">
+          <span>SYS: <strong id="syncStatus" class="text-[#0055A4]">LOCKED</strong></span>
+          <span>|</span>
+          <span id="dateReadout">2026.11.19 // THU</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Thruster Vector Telemetry -->
+    <div class="text-right flex flex-col items-end shrink-0">
+      <div class="flex items-center gap-2">
+        <span
+          class="hidden sm:inline text-[10px] sm:text-xs font-mono-tech font-bold tracking-widest rx-text-muted">THRUSTER
+          OUTPUT</span>
+        <span id="phaseBadge"
+          class="px-2 py-0.5 text-[10px] sm:text-xs font-mono-tech font-bold bg-[#1A1D24] text-[#F5B800]">HOLD //
+          1.0G</span>
+      </div>
+      <!-- Velocity Bar -->
+      <div class="mt-1.5 w-28 sm:w-48 h-2 rx-surface-track overflow-hidden flex justify-end">
+        <div id="velocityBar" class="h-full bg-[#D9232E] transition-none" style="width: 15%;"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Center Kinetic Clock Stage (Supports Swipe-to-Launch) -->
+  <main id="kineticStage"
+    class="relative z-20 flex-1 flex items-center justify-center w-full overflow-hidden px-2 cursor-grab active:cursor-grabbing">
+
+    <!-- Newtype Psychomu Flash Streak (Fires on Alert Mode warps) -->
+    <div id="newtypeFlash" aria-hidden="true"
+      class="pointer-events-none opacity-0 fixed top-1/2 left-1/2 w-[140vw] h-1.5 bg-gradient-to-r from-transparent via-[#F5B800] to-transparent shadow-[0_0_24px_#F5B800] z-30">
+    </div>
+
+    <!-- Foreground Parallax Plane: Center Target Reticle Frame -->
+    <div id="centerReticle"
+      class="relative flex items-center justify-center w-full max-w-5xl py-8 sm:py-12 px-4 sm:px-10 will-change-transform">
+
+      <!-- 4 Sharp Corner Brackets -->
+      <div class="hud-bracket hud-bracket-tl absolute top-0 left-2 sm:left-6 w-5 h-5 sm:w-7 sm:h-7 pointer-events-none">
+      </div>
+      <div
+        class="hud-bracket hud-bracket-tr absolute top-0 right-2 sm:right-6 w-5 h-5 sm:w-7 sm:h-7 pointer-events-none">
+      </div>
+      <div
+        class="hud-bracket hud-bracket-bl absolute bottom-0 left-2 sm:left-6 w-5 h-5 sm:w-7 sm:h-7 pointer-events-none">
+      </div>
+      <div
+        class="hud-bracket hud-bracket-br absolute bottom-0 right-2 sm:right-6 w-5 h-5 sm:w-7 sm:h-7 pointer-events-none">
+      </div>
+
+      <!-- Center Vertical & Horizontal Alignment Hairlines -->
+      <div class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[1px] bg-[#0055A4]/15 pointer-events-none"></div>
+      <div class="absolute left-4 right-4 top-1/2 -translate-y-1/2 h-[1px] bg-[#1A1D24]/10 pointer-events-none"></div>
+
+      <!-- V-Fin Top Center Accent -->
+      <div class="absolute -top-1 left-1/2 -translate-x-1/2 flex items-center gap-1 pointer-events-none">
+        <div class="vfin-wing w-6 h-1 bg-[#F5B800]"></div>
+        <div class="vfin-core w-2.5 h-2.5 bg-[#D9232E]"></div>
+        <div class="vfin-wing w-6 h-1 bg-[#F5B800]"></div>
+      </div>
+
+      <!-- Midground Parallax + Kinetic Moving Clock Container -->
+      <div id="kineticClockRig" class="relative flex flex-col items-center justify-center will-change-transform">
+
+        <!-- Ghost Motion Trail Layer 2 (Cobalt Blue) - Exact Pixel-Aligned Flex Structure -->
+        <div id="ghostBlue" aria-hidden="true"
+          class="absolute top-0 left-0 right-0 flex items-baseline justify-center pointer-events-none opacity-0 text-[#0055A4] select-none will-change-transform">
+          <span
+            class="ghost-hours font-mono-tech font-extrabold tracking-tighter clock-digit-scale leading-none">08</span>
+          <span class="font-mono-tech font-bold clock-colon-scale leading-none mx-0.5 sm:mx-1.5">:</span>
+          <span
+            class="ghost-minutes font-mono-tech font-extrabold tracking-tighter clock-digit-scale leading-none">47</span>
+          <span class="font-mono-tech font-bold clock-colon-scale leading-none mx-0.5 sm:mx-1.5">:</span>
+          <span
+            class="ghost-seconds font-mono-tech font-extrabold tracking-tighter clock-digit-scale leading-none">00</span>
+          <!-- Matching Right Sub-Telemetry Spacer for Pixel-Perfect Centering -->
+          <div class="ml-2 sm:ml-4 flex flex-col justify-between self-stretch py-1 sm:py-3 opacity-0">
+            <span class="px-1.5 py-0.5 text-[10px] sm:text-xs font-mono-tech font-bold tracking-wider">24H</span>
+            <div class="flex flex-col items-start">
+              <span class="text-[9px] sm:text-[10px] font-mono-tech font-bold tracking-widest">MS</span>
+              <span class="font-mono-tech font-bold clock-ms-scale leading-none">00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ghost Motion Trail Layer 1 (Crimson Red) - Exact Pixel-Aligned Flex Structure -->
+        <div id="ghostRed" aria-hidden="true"
+          class="absolute top-0 left-0 right-0 flex items-baseline justify-center pointer-events-none opacity-0 text-[#D9232E] select-none will-change-transform">
+          <span
+            class="ghost-hours font-mono-tech font-extrabold tracking-tighter clock-digit-scale leading-none">08</span>
+          <span class="font-mono-tech font-bold clock-colon-scale leading-none mx-0.5 sm:mx-1.5">:</span>
+          <span
+            class="ghost-minutes font-mono-tech font-extrabold tracking-tighter clock-digit-scale leading-none">47</span>
+          <span class="font-mono-tech font-bold clock-colon-scale leading-none mx-0.5 sm:mx-1.5">:</span>
+          <span
+            class="ghost-seconds font-mono-tech font-extrabold tracking-tighter clock-digit-scale leading-none">00</span>
+          <!-- Matching Right Sub-Telemetry Spacer for Pixel-Perfect Centering -->
+          <div class="ml-2 sm:ml-4 flex flex-col justify-between self-stretch py-1 sm:py-3 opacity-0">
+            <span class="px-1.5 py-0.5 text-[10px] sm:text-xs font-mono-tech font-bold tracking-wider">24H</span>
+            <div class="flex flex-col items-start">
+              <span class="text-[9px] sm:text-[10px] font-mono-tech font-bold tracking-widest">MS</span>
+              <span class="font-mono-tech font-bold clock-ms-scale leading-none">00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Crisp Digital Time Readout -->
+        <div id="clockReadout" title="Toggle focus mode"
+          class="relative flex items-baseline justify-center cursor-pointer">
+          <!-- Hours -->
+          <span id="clockHours"
+            class="font-mono-tech font-extrabold tracking-tighter clock-digit-scale leading-none rx-text-main">08</span>
+
+          <!-- Colon 1 -->
+          <span id="colonOne"
+            class="font-mono-tech font-bold clock-colon-scale leading-none text-[#0055A4] mx-0.5 sm:mx-1.5">:</span>
+
+          <!-- Minutes -->
+          <span id="clockMinutes"
+            class="font-mono-tech font-extrabold tracking-tighter clock-digit-scale leading-none rx-text-main">47</span>
+
+          <!-- Colon 2 -->
+          <span id="colonTwo"
+            class="font-mono-tech font-bold clock-colon-scale leading-none text-[#D9232E] mx-0.5 sm:mx-1.5">:</span>
+
+          <!-- Seconds -->
+          <span id="clockSeconds"
+            class="font-mono-tech font-extrabold tracking-tighter clock-digit-scale leading-none rx-text-main">00</span>
+
+          <!-- Right Sub-Telemetry Stack: Centiseconds + AM/PM or Chrono State -->
+          <div class="ml-2 sm:ml-4 flex flex-col justify-between self-stretch py-1 sm:py-3">
+            <span id="ampmBadge"
+              class="px-1.5 py-0.5 text-[10px] sm:text-xs font-mono-tech font-bold bg-[#0055A4] text-[#F8F9FA] tracking-wider text-center">AM</span>
+            <div class="flex flex-col items-start">
+              <span class="text-[9px] sm:text-[10px] font-mono-tech font-bold rx-text-muted tracking-widest">MS</span>
+              <span id="clockMillis"
+                class="font-mono-tech font-bold clock-ms-scale leading-none text-[#D9232E]">00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Contextual Stopwatch / Timer Controls (Hidden in CLK mode) -->
+        <div id="chronoControlsBar" class="hidden mt-3 flex flex-wrap items-center justify-center gap-2">
+          <button id="chronoStartPauseBtn"
+            class="rx-btn px-3 py-1 text-xs font-mono-tech font-bold bg-[#0055A4] text-[#F8F9FA] hover:bg-[#004485]">
+            START [ENTER]
+          </button>
+          <button id="chronoResetBtn"
+            class="rx-btn px-3 py-1 text-xs font-mono-tech font-bold rx-surface-btn hover:bg-[#D9232E] hover:text-[#F8F9FA]">
+            RESET [R]
+          </button>
+          <!-- Timer Presets (Shown only in TMR mode) -->
+          <div id="timerPresets" class="hidden flex items-center gap-1 ml-1">
+            <button data-minutes="1"
+              class="tmr-preset-btn rx-btn px-2 py-1 text-[10px] font-mono-tech font-bold rx-surface-btn hover:bg-[#F5B800] hover:text-[#1A1D24]">01M</button>
+            <button data-minutes="5"
+              class="tmr-preset-btn rx-btn px-2 py-1 text-[10px] font-mono-tech font-bold bg-[#F5B800] text-[#1A1D24]">05M</button>
+            <button data-minutes="15"
+              class="tmr-preset-btn rx-btn px-2 py-1 text-[10px] font-mono-tech font-bold rx-surface-btn hover:bg-[#F5B800] hover:text-[#1A1D24]">15M</button>
+            <button data-minutes="25"
+              class="tmr-preset-btn rx-btn px-2 py-1 text-[10px] font-mono-tech font-bold rx-surface-btn hover:bg-[#F5B800] hover:text-[#1A1D24]">25M</button>
+          </div>
+        </div>
+
+        <!-- Bottom Mechanical Sub-Bar inside the Kinetic Rig -->
+        <div class="mt-3 sm:mt-4 w-full flex items-center justify-between gap-4 px-1">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 bg-[#D9232E] inline-block"></span>
+            <span id="subBarStatusLabel"
+              class="text-[10px] sm:text-xs font-mono-tech font-bold tracking-[0.2em] rx-text-muted">MAGNET COATING //
+              ACTIVE</span>
+          </div>
+          <div class="h-[2px] flex-1 rx-surface-track relative overflow-hidden">
+            <div id="cycleProgressBar" class="h-full bg-[#0055A4] w-0"></div>
+          </div>
+          <span id="vectorReadout" class="text-[10px] sm:text-xs font-mono-tech font-bold text-[#0055A4]">ΔX: +0000
+            PX</span>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Minimalist Bottom HUD Controls -->
+  <footer
+    class="hud-chrome relative z-20 w-full px-4 sm:px-8 pb-5 flex flex-col sm:flex-row items-center justify-between gap-3">
+
+    <!-- Cycle Interval Controls -->
+    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
+      <span class="text-[10px] sm:text-xs font-mono-tech font-bold tracking-widest rx-text-muted mr-1">WARP
+        CYCLE:</span>
+
+      <button data-interval="3000"
+        class="cycle-btn rx-btn px-2.5 py-1.5 text-xs font-mono-tech font-bold rx-surface-btn hover:bg-[#0055A4] hover:text-[#F8F9FA]">3S</button>
+      <button data-interval="5000"
+        class="cycle-btn rx-btn px-2.5 py-1.5 text-xs font-mono-tech font-bold bg-[#0055A4] text-[#F8F9FA]">5S</button>
+      <button data-interval="8000"
+        class="cycle-btn rx-btn px-2.5 py-1.5 text-xs font-mono-tech font-bold rx-surface-btn hover:bg-[#0055A4] hover:text-[#F8F9FA]">8S</button>
+      <button data-interval="0"
+        class="cycle-btn rx-btn px-2.5 py-1.5 text-xs font-mono-tech font-bold rx-surface-btn hover:bg-[#0055A4] hover:text-[#F8F9FA]">MANUAL</button>
+    </div>
+
+    <!-- Action & Format Controls -->
+    <div class="flex flex-wrap items-center justify-center gap-2">
+      <!-- Manual Thruster Boost Trigger -->
+      <button id="boostBtn"
+        class="rx-btn px-3.5 py-1.5 text-xs font-mono-tech font-bold tracking-wider bg-[#D9232E] text-[#F8F9FA] hover:bg-[#b81b25] flex items-center gap-2">
+        <span class="w-1.5 h-1.5 bg-[#F5B800] inline-block"></span>
+        <span>BOOST [SPACE]</span>
+      </button>
+
+      <!-- Red Alert / Dark Cockpit Combat Mode Toggle -->
+      <button id="alertBtn" title="Toggle Red Alert Combat Mode [A]"
+        class="rx-btn px-3 py-1.5 text-xs font-mono-tech font-bold rx-surface-btn hover:bg-[#D9232E] hover:text-[#F8F9FA]">
+        ALERT: OFF [A]
+      </button>
+
+      <!-- 12H / 24H Format Toggle -->
+      <button id="formatBtn"
+        class="rx-btn px-3 py-1.5 text-xs font-mono-tech font-bold bg-[#1A1D24] text-[#F8F9FA] hover:bg-[#0055A4]">
+        12H [T]
+      </button>
+
+      <!-- Procedural Mecha SFX Toggle -->
+      <button id="sfxBtn" title="Toggle Web Audio Mecha SFX [M]"
+        class="rx-btn px-3 py-1.5 text-xs font-mono-tech font-bold bg-[#0055A4] text-[#F8F9FA] hover:bg-[#004485]">
+        SFX: ON [M]
+      </button>
+
+      <!-- Optional CRT Scanline & Vignette Toggle -->
+      <button id="crtBtn" title="Toggle CRT Scanline & Vignette Overlay [C]"
+        class="rx-btn px-3 py-1.5 text-xs font-mono-tech font-bold rx-surface-btn hover:bg-[#0055A4] hover:text-[#F8F9FA]">
+        CRT [C]
+      </button>
+
+      <!-- Hide HUD / Focus Mode Toggle -->
+      <button id="focusBtn" title="Press H or F to toggle HUD"
+        class="rx-btn px-3 py-1.5 text-xs font-mono-tech font-bold bg-[#F5B800] text-[#1A1D24] hover:bg-[#e0a800]">
+        HUD [H]
+      </button>
+    </div>
+  </footer>
+
+  <!-- Smart Auto-Fading Restore Hint when HUD is hidden -->
+  <div id="hudRestoreHint"
+    class="fixed bottom-4 right-5 z-30 opacity-0 pointer-events-none transition-opacity duration-300 text-[10px] font-mono-tech font-bold tracking-widest rx-text-muted">
+    PRESS [H] TO RESTORE HUD
+  </div>
+
+  <script>
+    /**
+     * RX-78-2 CORE BLOCK CHRONO SYSTEM
+     * Multi-plane 3D parallax HUD, swipe-to-launch gestures, mechanical recoil micro-shake,
+     * Red Alert combat theme, CLK/CHR/TMR modes, and persistent settings.
+     */
+    (function () {
+      // DOM Elements
+      const canvas = document.getElementById('warpCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const kineticStage = document.getElementById('kineticStage');
+      const kineticRig = document.getElementById('kineticClockRig');
+      const ghostRed = document.getElementById('ghostRed');
+      const ghostBlue = document.getElementById('ghostBlue');
+      const ghostHoursEls = document.querySelectorAll('.ghost-hours');
+      const ghostMinutesEls = document.querySelectorAll('.ghost-minutes');
+      const ghostSecondsEls = document.querySelectorAll('.ghost-seconds');
+      const centerReticle = document.getElementById('centerReticle');
+      const newtypeFlash = document.getElementById('newtypeFlash');
+
+      const elHours = document.getElementById('clockHours');
+      const elMinutes = document.getElementById('clockMinutes');
+      const elSeconds = document.getElementById('clockSeconds');
+      const elMillis = document.getElementById('clockMillis');
+      const elAmpm = document.getElementById('ampmBadge');
+      const clockReadout = document.getElementById('clockReadout');
+      const elDate = document.getElementById('dateReadout');
+      const elSubBarLabel = document.getElementById('subBarStatusLabel');
+
+      const elPhaseBadge = document.getElementById('phaseBadge');
+      const elSyncStatus = document.getElementById('syncStatus');
+      const elVelocityBar = document.getElementById('velocityBar');
+      const elCycleProgress = document.getElementById('cycleProgressBar');
+      const elVectorReadout = document.getElementById('vectorReadout');
+
+      const modeButtons = document.querySelectorAll('.mode-btn');
+      const chronoControlsBar = document.getElementById('chronoControlsBar');
+      const chronoStartPauseBtn = document.getElementById('chronoStartPauseBtn');
+      const chronoResetBtn = document.getElementById('chronoResetBtn');
+      const timerPresets = document.getElementById('timerPresets');
+      const tmrPresetButtons = document.querySelectorAll('.tmr-preset-btn');
+
+      const cycleButtons = document.querySelectorAll('.cycle-btn');
+      const boostBtn = document.getElementById('boostBtn');
+      const alertBtn = document.getElementById('alertBtn');
+      const formatBtn = document.getElementById('formatBtn');
+      const sfxBtn = document.getElementById('sfxBtn');
+      const crtBtn = document.getElementById('crtBtn');
+      const focusBtn = document.getElementById('focusBtn');
+      const hudRestoreHint = document.getElementById('hudRestoreHint');
+
+      // =========================================================================
+      // PERSISTENT SETTINGS (Safe localStorage wrapper)
+      // =========================================================================
+      const STORAGE_KEY = 'rx78_core_block_hud_prefs_v1';
+
+      function loadPrefs() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? JSON.parse(raw) : {};
+        } catch (err) {
+          return {};
+        }
+      }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            is24Hour,
+            cycleIntervalMs,
+            sfxEnabled,
+            crtEnabled,
+            alertMode
+          }));
+        } catch (err) {
+          // Ignore storage quota or sandbox errors
+        }
+      }
+
+      const savedPrefs = loadPrefs();
+
+      // Application State
+      let is24Hour = typeof savedPrefs.is24Hour === 'boolean' ? savedPrefs.is24Hour : false;
+      let cycleIntervalMs = typeof savedPrefs.cycleIntervalMs === 'number' ? savedPrefs.cycleIntervalMs : 5000;
+      let hudHidden = false;
+      let sfxEnabled = typeof savedPrefs.sfxEnabled === 'boolean' ? savedPrefs.sfxEnabled : true;
+      let crtEnabled = typeof savedPrefs.crtEnabled === 'boolean' ? savedPrefs.crtEnabled : false;
+      let alertMode = typeof savedPrefs.alertMode === 'boolean' ? savedPrefs.alertMode : false;
+
+      // Multi-Mode Chrono State: 'CLK' (Clock) | 'CHR' (Stopwatch) | 'TMR' (Countdown)
+      let chronoMode = 'CLK';
+      let stopwatchRunning = false;
+      let stopwatchAccumulatedMs = 0;
+      let stopwatchLastStart = 0;
+
+      let timerDurationMs = 5 * 60 * 1000;
+      let timerRemainingMs = timerDurationMs;
+      let timerRunning = false;
+      let timerLastTick = 0;
+      let timerExpiredTriggered = false;
+
+      // DOM Caching State
+      let lastSecond = -1;
+      let lastDateStr = '';
+      let lastAmpmStr = '';
+      let lastVectorStr = '';
+      let lastVelocityPct = -1;
+      let lastPhaseBadgeStr = '';
+      let lastVelocityColor = '';
+
+      // Smart Restore Hint Timer & Recoil State
+      let restoreHintTimeout = null;
+      let recoilEndTime = 0;
+      let recoilDirection = 1;
+
+      // =========================================================================
+      // PROCEDURAL WEB AUDIO MECHA SFX ENGINE
+      // =========================================================================
+      let audioCtx = null;
+
+      function ensureAudioContext() {
+        if (!sfxEnabled) return null;
+        try {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return null;
+            audioCtx = new AudioContextClass();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+          return audioCtx;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function playUiClick(freq = 1280) {
+        const ctxAudio = ensureAudioContext();
+        if (!ctxAudio) return;
+        const now = ctxAudio.currentTime;
+        const osc = ctxAudio.createOscillator();
+        const gain = ctxAudio.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.55, now + 0.035);
+
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+
+        osc.connect(gain);
+        gain.connect(ctxAudio.destination);
+        osc.start(now);
+        osc.stop(now + 0.045);
+      }
+
+      function playThrusterWarp() {
+        const ctxAudio = ensureAudioContext();
+        if (!ctxAudio) return;
+        const now = ctxAudio.currentTime;
+
+        const osc = ctxAudio.createOscillator();
+        const filter = ctxAudio.createBiquadFilter();
+        const gain = ctxAudio.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(alertMode ? 115 : 95, now);
+        osc.frequency.exponentialRampToValueAtTime(alertMode ? 360 : 290, now + 0.22);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.54);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(420, now);
+        filter.frequency.exponentialRampToValueAtTime(1750, now + 0.24);
+        filter.frequency.exponentialRampToValueAtTime(260, now + 0.54);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.075, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.56);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctxAudio.destination);
+        osc.start(now);
+        osc.stop(now + 0.58);
+      }
+
+      function playCenterLockClack() {
+        const ctxAudio = ensureAudioContext();
+        if (!ctxAudio) return;
+        const now = ctxAudio.currentTime;
+
+        const bodyOsc = ctxAudio.createOscillator();
+        const bodyGain = ctxAudio.createGain();
+        bodyOsc.type = 'sine';
+        bodyOsc.frequency.setValueAtTime(190, now);
+        bodyOsc.frequency.exponentialRampToValueAtTime(52, now + 0.08);
+        bodyGain.gain.setValueAtTime(0.14, now);
+        bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+        bodyOsc.connect(bodyGain);
+        bodyGain.connect(ctxAudio.destination);
+        bodyOsc.start(now);
+        bodyOsc.stop(now + 0.095);
+
+        const pingOsc = ctxAudio.createOscillator();
+        const pingGain = ctxAudio.createGain();
+        pingOsc.type = 'sine';
+        pingOsc.frequency.setValueAtTime(alertMode ? 1975.53 : 1760, now + 0.015);
+        pingOsc.frequency.setValueAtTime(alertMode ? 2637.02 : 2349.32, now + 0.055);
+        pingGain.gain.setValueAtTime(0.045, now + 0.015);
+        pingGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+        pingOsc.connect(pingGain);
+        pingGain.connect(ctxAudio.destination);
+        pingOsc.start(now + 0.015);
+        pingOsc.stop(now + 0.17);
+      }
+
+      // =========================================================================
+      // MULTI-PLANE 3D PARALLAX & SWIPE-TO-LAUNCH GESTURE SYSTEM
+      // =========================================================================
+      let normPointerX = 0;
+      let normPointerY = 0;
+      let smoothPointerX = 0;
+      let smoothPointerY = 0;
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+      window.addEventListener('pointermove', (event) => {
+        normPointerX = (event.clientX / Math.max(width, 1) - 0.5) * 2;
+        normPointerY = (event.clientY / Math.max(height, 1) - 0.5) * 2;
+
+        if (hudHidden) {
+          revealRestoreHintTemporarily();
+        }
+      });
+
+      window.addEventListener('pointerleave', () => {
+        normPointerX = 0;
+        normPointerY = 0;
+      });
+
+      // Swipe / Flick-to-Launch Gesture on Kinetic Stage
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let dragStartTime = 0;
+      let isDraggingStage = false;
+
+      kineticStage.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button')) return;
+        isDraggingStage = true;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        dragStartTime = performance.now();
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!isDraggingStage) return;
+        isDraggingStage = false;
+
+        const dx = e.clientX - dragStartX;
+        const dy = e.clientY - dragStartY;
+        const dt = Math.max(performance.now() - dragStartTime, 1);
+        const velocityX = Math.abs(dx) / dt;
+
+        // Horizontal flick (>= 45px horizontal travel and mostly horizontal)
+        if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          ensureAudioContext();
+          const flickDir = dx > 0 ? 1 : -1;
+          triggerWarpCycle(performance.now(), flickDir, velocityX > 0.75 ? 1.25 : 1.0);
+        }
+      });
+
+      // Kinetic State Machine
+      let phase = 'INBOUND';
+      let phaseStartTime = performance.now();
+      let holdStartTime = performance.now();
+      let lastFrameTime = performance.now();
+      let swipeDirection = 1;
+      let boostSpeedMultiplier = 1.0;
+
+      const BASE_OUTBOUND_DURATION = 260;
+      const BASE_INBOUND_DURATION = 340;
+
+      // Canvas Speed Lines Pool
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      const speedLines = [];
+      const MAX_LINES = 68;
+
+      function getStreakPalette() {
+        return alertMode
+          ? ['#D9232E', '#D9232E', '#F5B800', '#0055A4', '#F1F4F9']
+          : ['#0055A4', '#0055A4', '#D9232E', '#F5B800', '#1A1D24'];
+      }
+
+      function resizeCanvas() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      function initSpeedLines() {
+        speedLines.length = 0;
+        for (let i = 0; i < MAX_LINES; i++) {
+          speedLines.push(createSpeedLine(true));
+        }
+      }
+
+      function createSpeedLine(randomX = false) {
+        const isPrimary = Math.random() > 0.35;
+        const palette = getStreakPalette();
+        return {
+          x: randomX ? Math.random() * width : (swipeDirection > 0 ? width + Math.random() * 300 : -Math.random() * 300),
+          y: Math.random() * height,
+          len: isPrimary ? (120 + Math.random() * 380) : (40 + Math.random() * 140),
+          thickness: isPrimary ? (1.5 + Math.random() * 3.5) : 1,
+          speed: 18 + Math.random() * 45,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          alpha: 0.15 + Math.random() * 0.7
+        };
+      }
+
+      initSpeedLines();
+
+      // Easing Functions
+      function easeInExpo(x) {
+        return x === 0 ? 0 : Math.pow(2, 10 * x - 10);
+      }
+
+      function easeOutQuint(x) {
+        return 1 - Math.pow(1 - x, 5);
+      }
+
+      // Trigger Impact Lock Visuals + V-Fin Yellow Flash + Mechanical Recoil Shake
+      function triggerCenterLockImpact(now = performance.now()) {
+        centerReticle.classList.remove('reticle-locked', 'reticle-impact-flash');
+        void centerReticle.offsetWidth;
+        centerReticle.classList.add('reticle-locked', 'reticle-impact-flash');
+
+        // Trigger 110ms damped mechanical recoil micro-shake
+        if (!reduceMotion.matches) {
+          recoilEndTime = now + 110;
+          recoilDirection = swipeDirection;
+        }
+
+        setTimeout(() => {
+          centerReticle.classList.remove('reticle-impact-flash');
+        }, 160);
+
+        elSyncStatus.textContent = alertMode ? 'COMBAT LOCK' : 'LOCKED';
+        elSyncStatus.className = alertMode ? 'text-[#D9232E]' : 'text-[#0055A4]';
+        elPhaseBadge.style.backgroundColor = '#1A1D24';
+        elPhaseBadge.style.color = '#F5B800';
+
+        playCenterLockClack();
+      }
+
+      // Initiate a Warp Boost Cycle (Supports explicit swipe direction & flick velocity)
+      function triggerWarpCycle(now = performance.now(), forcedDir = null, speedMult = 1.0) {
+        if (phase !== 'HOLD') return;
+        phase = 'OUTBOUND';
+        phaseStartTime = now;
+        boostSpeedMultiplier = speedMult;
+        swipeDirection = forcedDir !== null ? forcedDir : swipeDirection * -1;
+
+        // Trigger Newtype Psychomu flash in Red Alert mode
+        if (alertMode && !reduceMotion.matches) {
+          newtypeFlash.classList.remove('newtype-flash-active');
+          void newtypeFlash.offsetWidth;
+          newtypeFlash.classList.add('newtype-flash-active');
+        }
+
+        elSyncStatus.textContent = 'THRUST';
+        elSyncStatus.className = 'text-[#D9232E]';
+        elPhaseBadge.style.backgroundColor = '#D9232E';
+        elPhaseBadge.style.color = '#F8F9FA';
+
+        playThrusterWarp();
+      }
+
+      // =========================================================================
+      // OPTIMIZED DOM DIGIT UPDATES (CLK / CHR / TMR Multi-Mode Support)
+      // =========================================================================
+      const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+      function updateClockDigits(nowPerf, dateObj) {
+        let displayH = 0;
+        let displayM = 0;
+        let displayS = 0;
+        let displayCs = 0;
+        let badgeLabel = '';
+
+        if (chronoMode === 'CLK') {
+          let hours = dateObj.getHours();
+          displayM = dateObj.getMinutes();
+          displayS = dateObj.getSeconds();
+          displayCs = Math.floor(dateObj.getMilliseconds() / 10);
+          badgeLabel = !is24Hour ? (hours >= 12 ? 'PM' : 'AM') : '24H';
+          if (!is24Hour) {
+            hours = hours % 12 || 12;
+          }
+          displayH = hours;
+        } else if (chronoMode === 'CHR') {
+          const totalMs = stopwatchRunning
+            ? stopwatchAccumulatedMs + (nowPerf - stopwatchLastStart)
+            : stopwatchAccumulatedMs;
+          const totalSeconds = Math.floor(totalMs / 1000);
+          displayH = Math.floor(totalSeconds / 3600) % 100;
+          displayM = Math.floor((totalSeconds % 3600) / 60);
+          displayS = totalSeconds % 60;
+          displayCs = Math.floor((totalMs % 1000) / 10);
+          badgeLabel = stopwatchRunning ? 'RUN' : 'CHR';
+        } else if (chronoMode === 'TMR') {
+          if (timerRunning) {
+            const elapsed = nowPerf - timerLastTick;
+            timerLastTick = nowPerf;
+            timerRemainingMs = Math.max(0, timerRemainingMs - elapsed);
+            if (timerRemainingMs === 0 && !timerExpiredTriggered) {
+              timerRunning = false;
+              timerExpiredTriggered = true;
+              chronoStartPauseBtn.textContent = 'START [ENTER]';
+              if (!alertMode) toggleAlertMode();
+              triggerWarpCycle(nowPerf);
+            }
+          }
+          const totalSeconds = Math.ceil(timerRemainingMs / 1000);
+          const flooredSeconds = Math.floor(timerRemainingMs / 1000);
+          displayH = Math.floor(flooredSeconds / 3600);
+          displayM = Math.floor((flooredSeconds % 3600) / 60);
+          displayS = flooredSeconds % 60;
+          displayCs = Math.floor((timerRemainingMs % 1000) / 10);
+          badgeLabel = timerRemainingMs === 0 ? 'END' : (timerRunning ? 'TMR' : 'SET');
+        }
+
+        // Update centiseconds every frame
+        elMillis.textContent = String(displayCs).padStart(2, '0');
+
+        // Mutate hours, minutes, seconds, ghost layers, and date only when second changes
+        if (displayS !== lastSecond) {
+          lastSecond = displayS;
+
+          if (badgeLabel !== lastAmpmStr) {
+            lastAmpmStr = badgeLabel;
+            elAmpm.textContent = badgeLabel;
+          }
+
+          const hStr = String(displayH).padStart(2, '0');
+          const mStr = String(displayM).padStart(2, '0');
+          const sStr = String(displayS).padStart(2, '0');
+
+          elHours.textContent = hStr;
+          elMinutes.textContent = mStr;
+          elSeconds.textContent = sStr;
+
+          ghostHoursEls.forEach(el => { el.textContent = hStr; });
+          ghostMinutesEls.forEach(el => { el.textContent = mStr; });
+          ghostSecondsEls.forEach(el => { el.textContent = sStr; });
+
+          if (chronoMode === 'CLK') {
+            const yyyy = dateObj.getFullYear();
+            const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const dd = String(dateObj.getDate()).padStart(2, '0');
+            const dayName = DAYS[dateObj.getDay()];
+            const dateFormatted = `${yyyy}.${mm}.${dd} // ${dayName}`;
+            if (dateFormatted !== lastDateStr) {
+              lastDateStr = dateFormatted;
+              elDate.textContent = dateFormatted;
+            }
+          } else if (chronoMode === 'CHR') {
+            const chrLabel = stopwatchRunning ? 'STOPWATCH // RECORDING' : 'STOPWATCH // STANDBY';
+            if (chrLabel !== lastDateStr) {
+              lastDateStr = chrLabel;
+              elDate.textContent = chrLabel;
+            }
+          } else {
+            const tmrLabel = timerRemainingMs === 0 ? 'TIMER // ZERO REACHED' : 'TACTICAL COUNTDOWN';
+            if (tmrLabel !== lastDateStr) {
+              lastDateStr = tmrLabel;
+              elDate.textContent = tmrLabel;
+            }
+          }
+        }
+      }
+
+      // =========================================================================
+      // MAIN FRAME-RATE INDEPENDENT ANIMATION & PHYSICS LOOP
+      // =========================================================================
+      function animate(now) {
+        const rawDt = now - lastFrameTime;
+        lastFrameTime = now;
+        const dtNorm = Math.min(rawDt / 16.6667, 3.0);
+
+        const currentDate = new Date();
+        updateClockDigits(now, currentDate);
+
+        // Smooth multi-plane parallax interpolation
+        const isReduced = reduceMotion.matches;
+        if (!isReduced) {
+          const lerpAlpha = 1 - Math.pow(1 - 0.08, dtNorm);
+          smoothPointerX += (normPointerX - smoothPointerX) * lerpAlpha;
+          smoothPointerY += (normPointerY - smoothPointerY) * lerpAlpha;
+        } else {
+          smoothPointerX = 0;
+          smoothPointerY = 0;
+        }
+
+        // Plane 1: Background drafting grid (±18px)
+        const gridX = smoothPointerX * 18;
+        const gridY = smoothPointerY * 18;
+        document.body.style.setProperty('--grid-x', `${gridX.toFixed(2)}px`);
+        document.body.style.setProperty('--grid-y', `${gridY.toFixed(2)}px`);
+
+        // Mechanical Recoil Damped Oscillation (110ms impact impulse on center lock)
+        let recoilX = 0;
+        if (now < recoilEndTime && !isReduced) {
+          const remainingRatio = (recoilEndTime - now) / 110;
+          recoilX = Math.sin(remainingRatio * Math.PI * 5) * 3.2 * remainingRatio * recoilDirection;
+        }
+
+        // Plane 3: Foreground HUD reticle (±10px counter-shift + recoil impulse)
+        const reticleX = -smoothPointerX * 10 + recoilX;
+        const reticleY = -smoothPointerY * 10;
+        centerReticle.style.setProperty('--reticle-x', `${reticleX.toFixed(2)}px`);
+        centerReticle.style.setProperty('--reticle-y', `${reticleY.toFixed(2)}px`);
+        if (!centerReticle.classList.contains('reticle-locked')) {
+          centerReticle.style.transform = `translate3d(${reticleX.toFixed(2)}px, ${reticleY.toFixed(2)}px, 0)`;
+        }
+
+        // Plane 2: Midground clock rig (±4px)
+        const clockParallaxX = -smoothPointerX * 4;
+        const clockParallaxY = -smoothPointerY * 4;
+
+        let translateX = 0;
+        let scaleX = 1;
+        let scaleY = 1;
+        let opacity = 1;
+        let velocityFactor = 0.08;
+        let gForceValue = 1.0;
+        let phasePrefix = 'HOLD';
+
+        const travelDistance = Math.max(width * 0.85, 700);
+        const outboundDur = BASE_OUTBOUND_DURATION / boostSpeedMultiplier;
+        const inboundDur = BASE_INBOUND_DURATION / boostSpeedMultiplier;
+
+        if (phase === 'HOLD') {
+          translateX = 0;
+          scaleX = 1;
+          scaleY = 1;
+          opacity = 1;
+          velocityFactor = 0.06;
+          gForceValue = 1.0;
+          phasePrefix = 'HOLD';
+
+          if (cycleIntervalMs > 0) {
+            const elapsedHold = now - holdStartTime;
+            const progressPct = Math.min((elapsedHold / cycleIntervalMs) * 100, 100);
+            elCycleProgress.style.width = `${progressPct.toFixed(1)}%`;
+
+            if (elapsedHold >= cycleIntervalMs) {
+              triggerWarpCycle(now);
+            }
+          } else {
+            elCycleProgress.style.width = '0%';
+          }
+
+        } else if (phase === 'OUTBOUND') {
+          const elapsed = now - phaseStartTime;
+          const t = Math.min(elapsed / outboundDur, 1);
+
+          if (isReduced) {
+            translateX = 0;
+            scaleX = 1 - t * 0.04;
+            scaleY = 1 - t * 0.04;
+            opacity = 1 - t * 0.55;
+            velocityFactor = 0.12;
+            gForceValue = 1.0 + Math.sin(t * Math.PI) * 1.4;
+            phasePrefix = 'SYNC';
+          } else {
+            const eased = easeInExpo(t);
+            translateX = swipeDirection * travelDistance * eased;
+            scaleX = 1 + eased * 1.45;
+            scaleY = 1 - eased * 0.22;
+            opacity = 1 - Math.pow(t, 2.2) * 0.85;
+            velocityFactor = (0.35 + eased * 1.8) * boostSpeedMultiplier;
+            gForceValue = 1.0 + eased * 11.5;
+            phasePrefix = 'BOOST';
+          }
+
+          if (t >= 1) {
+            phase = 'INBOUND';
+            phaseStartTime = now;
+            elPhaseBadge.style.backgroundColor = '#0055A4';
+            elPhaseBadge.style.color = '#F8F9FA';
+          }
+
+        } else if (phase === 'INBOUND') {
+          const elapsed = now - phaseStartTime;
+          const t = Math.min(elapsed / inboundDur, 1);
+
+          if (isReduced) {
+            const eased = easeOutQuint(t);
+            translateX = 0;
+            scaleX = 0.96 + eased * 0.04;
+            scaleY = 0.96 + eased * 0.04;
+            opacity = 0.45 + eased * 0.55;
+            velocityFactor = 0.1;
+            gForceValue = 1.0 + (1 - eased) * 1.4;
+            phasePrefix = 'SYNC';
+          } else {
+            const eased = easeOutQuint(t);
+            const startX = -swipeDirection * travelDistance;
+            translateX = startX * (1 - eased);
+
+            const stretchFactor = Math.pow(1 - eased, 1.4);
+            scaleX = 1 + stretchFactor * 1.65;
+            scaleY = 1 - stretchFactor * 0.24;
+            opacity = 0.35 + eased * 0.65;
+            velocityFactor = (0.25 + stretchFactor * 2.1) * boostSpeedMultiplier;
+            gForceValue = 1.0 + Math.pow(1 - eased, 1.15) * 11.5;
+            phasePrefix = 'WARP';
+          }
+
+          if (t >= 1) {
+            phase = 'HOLD';
+            holdStartTime = now;
+            boostSpeedMultiplier = 1.0;
+            translateX = 0;
+            scaleX = 1;
+            scaleY = 1;
+            opacity = 1;
+            gForceValue = 1.0;
+            phasePrefix = 'HOLD';
+            triggerCenterLockImpact(now);
+          }
+        }
+
+        // Combine warp translation + subtle ±4px midground parallax offset
+        const totalRigX = translateX + clockParallaxX;
+        const totalRigY = clockParallaxY;
+
+        kineticRig.style.transform = `translate3d(${totalRigX.toFixed(2)}px, ${totalRigY.toFixed(2)}px, 0) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
+        kineticRig.style.opacity = opacity.toFixed(3);
+
+        // Apply Pixel-Aligned Chromatic Ghost Trails proportional to warp velocity
+        const isWarping = phase !== 'HOLD' && !isReduced;
+        if (isWarping) {
+          const trailOffset = -swipeDirection * (scaleX - 1) * 48;
+          ghostRed.style.opacity = (0.45 * Math.min(scaleX - 1, 1)).toFixed(2);
+          ghostRed.style.transform = `translate3d(${trailOffset.toFixed(1)}px, 0, 0)`;
+
+          ghostBlue.style.opacity = (0.35 * Math.min(scaleX - 1, 1)).toFixed(2);
+          ghostBlue.style.transform = `translate3d(${(trailOffset * 1.85).toFixed(1)}px, 0, 0)`;
+        } else {
+          ghostRed.style.opacity = '0';
+          ghostBlue.style.opacity = '0';
+        }
+
+        // Update Live Instantaneous G-Force Badge & Thruster Velocity Bar
+        const clampedG = Math.min(Math.max(gForceValue, 1.0), 12.5);
+        const phaseBadgeStr = `${phasePrefix} // ${clampedG.toFixed(1)}G`;
+        if (phaseBadgeStr !== lastPhaseBadgeStr) {
+          lastPhaseBadgeStr = phaseBadgeStr;
+          elPhaseBadge.textContent = phaseBadgeStr;
+        }
+
+        const gNormalized = (clampedG - 1.0) / 11.5;
+        const velocityPct = phase === 'HOLD' ? 12 : Math.min(Math.round(12 + gNormalized * 88), 100);
+        if (velocityPct !== lastVelocityPct) {
+          lastVelocityPct = velocityPct;
+          elVelocityBar.style.width = `${velocityPct}%`;
+        }
+
+        const velocityColor = clampedG >= 8.5 ? '#D9232E' : (clampedG >= 3.5 ? '#F5B800' : '#0055A4');
+        if (velocityColor !== lastVelocityColor) {
+          lastVelocityColor = velocityColor;
+          elVelocityBar.style.backgroundColor = velocityColor;
+        }
+
+        const absPx = Math.round(translateX);
+        const sign = absPx >= 0 ? '+' : '-';
+        const vectorStr = `ΔX: ${sign}${String(Math.abs(absPx)).padStart(4, '0')} PX`;
+        if (vectorStr !== lastVectorStr) {
+          lastVectorStr = vectorStr;
+          elVectorReadout.textContent = vectorStr;
+        }
+
+        // Render Frame-Rate Independent Canvas Speed Lines
+        renderSpeedLines(velocityFactor, isWarping, dtNorm, isReduced);
+
+        requestAnimationFrame(animate);
+      }
+
+      function renderSpeedLines(velocityFactor, isWarping, dtNorm, isReduced) {
+        ctx.clearRect(0, 0, width, height);
+
+        if (isReduced) return;
+
+        const activeCount = isWarping ? MAX_LINES : 18;
+
+        for (let i = 0; i < activeCount; i++) {
+          const line = speedLines[i];
+          const moveStep = line.speed * velocityFactor * (isWarping ? 2.4 : 0.65) * dtNorm;
+
+          line.x += swipeDirection * moveStep;
+
+          if (swipeDirection > 0 && line.x - line.len > width) {
+            line.x = -line.len - Math.random() * 150;
+            line.y = Math.random() * height;
+          } else if (swipeDirection < 0 && line.x + line.len < 0) {
+            line.x = width + line.len + Math.random() * 150;
+            line.y = Math.random() * height;
+          }
+
+          const dynamicLen = line.len * (isWarping ? (0.8 + velocityFactor * 1.3) : 0.45);
+          ctx.beginPath();
+          ctx.strokeStyle = line.color;
+          ctx.globalAlpha = isWarping ? line.alpha : line.alpha * 0.22;
+          ctx.lineWidth = isWarping ? line.thickness : 1;
+
+          ctx.moveTo(line.x, line.y);
+          ctx.lineTo(line.x - swipeDirection * dynamicLen, line.y);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // =========================================================================
+      // UI SYNC & CONTROL BINDINGS
+      // =========================================================================
+      function syncUiFromState() {
+        formatBtn.textContent = is24Hour ? '24H [T]' : '12H [T]';
+
+        sfxBtn.textContent = sfxEnabled ? 'SFX: ON [M]' : 'SFX: OFF [M]';
+        sfxBtn.className = sfxEnabled
+          ? 'rx-btn px-3 py-1.5 text-xs font-mono-tech font-bold bg-[#0055A4] text-[#F8F9FA] hover:bg-[#004485]'
+          : 'rx-btn px-3 py-1.5 text-xs font-mono-tech font-bold rx-surface-btn hover:bg-[#0055A4] hover:text-[#F8F9FA]';
+
+        document.body.classList.toggle('crt-enabled', crtEnabled);
+        crtBtn.className = crtEnabled
+          ? 'rx-btn px-3 py-1.5 text-xs font-mono-tech font-bold bg-[#0055A4] text-[#F8F9FA]'
+          : 'rx-btn px-3 py-1.5 text-xs font-mono-tech font-bold rx-surface-btn hover:bg-[#0055A4] hover:text-[#F8F9FA]';
+
+        document.body.classList.toggle('alert-mode', alertMode);
+        alertBtn.textContent = alertMode ? 'ALERT: ON [A]' : 'ALERT: OFF [A]';
+        alertBtn.className = alertMode
+          ? 'rx-btn px-3 py-1.5 text-xs font-mono-tech font-bold bg-[#D9232E] text-[#F8F9FA]'
+          : 'rx-btn px-3 py-1.5 text-xs font-mono-tech font-bold rx-surface-btn hover:bg-[#D9232E] hover:text-[#F8F9FA]';
+        elSubBarLabel.textContent = alertMode ? 'RED ALERT // COMBAT READY' : 'MAGNET COATING // ACTIVE';
+        initSpeedLines();
+
+        cycleButtons.forEach(b => {
+          const val = parseInt(b.dataset.interval, 10);
+          if (val === cycleIntervalMs) {
+            b.className = 'cycle-btn rx-btn px-2.5 py-1.5 text-xs font-mono-tech font-bold bg-[#0055A4] text-[#F8F9FA]';
+          } else {
+            b.className = 'cycle-btn rx-btn px-2.5 py-1.5 text-xs font-mono-tech font-bold rx-surface-btn hover:bg-[#0055A4] hover:text-[#F8F9FA]';
+          }
+        });
+      }
+
+      function setChronoMode(newMode) {
+        chronoMode = newMode;
+        lastSecond = -1;
+        lastDateStr = '';
+        playUiClick(1440);
+
+        modeButtons.forEach(btn => {
+          if (btn.dataset.mode === newMode) {
+            btn.className = 'mode-btn rx-btn px-2 py-0.5 text-[10px] font-mono-tech font-bold bg-[#0055A4] text-[#F8F9FA]';
+          } else {
+            btn.className = 'mode-btn rx-btn px-2 py-0.5 text-[10px] font-mono-tech font-bold rx-surface-btn hover:bg-[#0055A4] hover:text-[#F8F9FA]';
+          }
+        });
+
+        if (newMode === 'CLK') {
+          chronoControlsBar.classList.add('hidden');
+        } else {
+          chronoControlsBar.classList.remove('hidden');
+          if (newMode === 'TMR') {
+            timerPresets.classList.remove('hidden');
+            chronoStartPauseBtn.textContent = timerRunning ? 'PAUSE [ENTER]' : 'START [ENTER]';
+          } else {
+            timerPresets.classList.add('hidden');
+            chronoStartPauseBtn.textContent = stopwatchRunning ? 'PAUSE [ENTER]' : 'START [ENTER]';
+          }
+        }
+      }
+
+      function toggleChronoRun() {
+        const now = performance.now();
+        if (chronoMode === 'CHR') {
+          if (stopwatchRunning) {
+            stopwatchAccumulatedMs += now - stopwatchLastStart;
+            stopwatchRunning = false;
+            chronoStartPauseBtn.textContent = 'START [ENTER]';
+            playUiClick(980);
+          } else {
+            stopwatchLastStart = now;
+            stopwatchRunning = true;
+            chronoStartPauseBtn.textContent = 'PAUSE [ENTER]';
+            playUiClick(1480);
+          }
+          lastSecond = -1;
+        } else if (chronoMode === 'TMR') {
+          if (timerRemainingMs === 0) {
+            timerRemainingMs = timerDurationMs;
+            timerExpiredTriggered = false;
+          }
+          if (timerRunning) {
+            timerRunning = false;
+            chronoStartPauseBtn.textContent = 'START [ENTER]';
+            playUiClick(980);
+          } else {
+            timerLastTick = now;
+            timerRunning = true;
+            chronoStartPauseBtn.textContent = 'PAUSE [ENTER]';
+            playUiClick(1480);
+          }
+          lastSecond = -1;
+        }
+      }
+
+      function resetChrono() {
+        playUiClick(860);
+        if (chronoMode === 'CHR') {
+          stopwatchRunning = false;
+          stopwatchAccumulatedMs = 0;
+          chronoStartPauseBtn.textContent = 'START [ENTER]';
+        } else if (chronoMode === 'TMR') {
+          timerRunning = false;
+          timerRemainingMs = timerDurationMs;
+          timerExpiredTriggered = false;
+          chronoStartPauseBtn.textContent = 'START [ENTER]';
+        }
+        lastSecond = -1;
+      }
+
+      modeButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          ensureAudioContext();
+          setChronoMode(btn.dataset.mode);
+        });
+      });
+
+      chronoStartPauseBtn.addEventListener('click', () => {
+        ensureAudioContext();
+        toggleChronoRun();
+      });
+
+      chronoResetBtn.addEventListener('click', () => {
+        ensureAudioContext();
+        resetChrono();
+      });
+
+      tmrPresetButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          ensureAudioContext();
+          playUiClick(1340);
+          const mins = parseInt(btn.dataset.minutes, 10);
+          timerDurationMs = mins * 60 * 1000;
+          timerRemainingMs = timerDurationMs;
+          timerRunning = false;
+          timerExpiredTriggered = false;
+          chronoStartPauseBtn.textContent = 'START [ENTER]';
+          lastSecond = -1;
+
+          tmrPresetButtons.forEach(b => {
+            b.className = 'tmr-preset-btn rx-btn px-2 py-1 text-[10px] font-mono-tech font-bold rx-surface-btn hover:bg-[#F5B800] hover:text-[#1A1D24]';
+          });
+          btn.className = 'tmr-preset-btn rx-btn px-2 py-1 text-[10px] font-mono-tech font-bold bg-[#F5B800] text-[#1A1D24]';
+        });
+      });
+
+      cycleButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          ensureAudioContext();
+          playUiClick(1380);
+          cycleIntervalMs = parseInt(btn.dataset.interval, 10);
+          holdStartTime = performance.now();
+          savePrefs();
+          syncUiFromState();
+
+          if (cycleIntervalMs > 0) {
+            triggerWarpCycle();
+          }
+        });
+      });
+
+      boostBtn.addEventListener('click', () => {
+        ensureAudioContext();
+        triggerWarpCycle();
+      });
+
+      function toggleAlertMode() {
+        alertMode = !alertMode;
+        savePrefs();
+        syncUiFromState();
+        elSyncStatus.textContent = alertMode ? 'COMBAT LOCK' : 'LOCKED';
+        elSyncStatus.className = alertMode ? 'text-[#D9232E]' : 'text-[#0055A4]';
+        playUiClick(alertMode ? 1560 : 1040);
+      }
+
+      function toggleTimeFormat() {
+        is24Hour = !is24Hour;
+        lastSecond = -1;
+        savePrefs();
+        syncUiFromState();
+        playUiClick(1160);
+      }
+
+      function toggleSfx() {
+        sfxEnabled = !sfxEnabled;
+        savePrefs();
+        syncUiFromState();
+        if (sfxEnabled) {
+          playUiClick(1420);
+        }
+      }
+
+      function toggleCrt() {
+        crtEnabled = !crtEnabled;
+        savePrefs();
+        syncUiFromState();
+        playUiClick(crtEnabled ? 1360 : 980);
+      }
+
+      function revealRestoreHintTemporarily() {
+        if (!hudHidden) return;
+        hudRestoreHint.style.opacity = '1';
+        clearTimeout(restoreHintTimeout);
+        restoreHintTimeout = setTimeout(() => {
+          if (hudHidden) {
+            hudRestoreHint.style.opacity = '0';
+          }
+        }, 2600);
+      }
+
+      function toggleHud() {
+        hudHidden = !hudHidden;
+        document.body.classList.toggle('hud-hidden', hudHidden);
+        playUiClick(hudHidden ? 920 : 1320);
+
+        if (hudHidden) {
+          revealRestoreHintTemporarily();
+        } else {
+          clearTimeout(restoreHintTimeout);
+          hudRestoreHint.style.opacity = '0';
+        }
+      }
+
+      alertBtn.addEventListener('click', toggleAlertMode);
+      formatBtn.addEventListener('click', toggleTimeFormat);
+      sfxBtn.addEventListener('click', toggleSfx);
+      crtBtn.addEventListener('click', toggleCrt);
+      focusBtn.addEventListener('click', toggleHud);
+      clockReadout.addEventListener('click', toggleHud);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable)) {
+          return;
+        }
+        const key = e.key.toLowerCase();
+        if (e.code === 'Space') {
+          e.preventDefault();
+          ensureAudioContext();
+          triggerWarpCycle();
+        } else if (e.code === 'Enter' && chronoMode !== 'CLK') {
+          e.preventDefault();
+          ensureAudioContext();
+          toggleChronoRun();
+        } else if (key === 'r' && chronoMode !== 'CLK') {
+          ensureAudioContext();
+          resetChrono();
+        } else if (key === 'a') {
+          toggleAlertMode();
+        } else if (key === 'h' || key === 'f') {
+          toggleHud();
+        } else if (key === 't') {
+          toggleTimeFormat();
+        } else if (key === 'm') {
+          toggleSfx();
+        } else if (key === 'c') {
+          toggleCrt();
+        }
+      });
+
+      // Initialize saved UI states & start entry swipe on load
+      syncUiFromState();
+
+      window.addEventListener('load', () => {
+        const now = performance.now();
+        phase = 'INBOUND';
+        phaseStartTime = now;
+        lastFrameTime = now;
+        requestAnimationFrame(animate);
+      });
+    })();
+  </script>
+</body>
+
+</html>
