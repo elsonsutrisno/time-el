@@ -304,14 +304,53 @@
             overflow: visible;
         }
 
+        #core-fighter-pilot {
+            width: 100%;
+            transition: transform 0.1s linear;
+            will-change: transform;
+        }
+
         /* Thruster Plasma Exhaust Cones */
         .thruster-plume {
+            transform-box: fill-box;
             transform-origin: center top;
             transition: transform 0.2s ease, opacity 0.2s ease;
         }
 
         .canopy-glint {
             transition: fill 0.25s ease, opacity 0.25s ease;
+        }
+
+        #reflector-shield {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+        }
+
+        body.mouse-pilot.shield-active #reflector-shield {
+            opacity: 0.78;
+        }
+
+        body.mouse-pilot.shield-impact #reflector-shield {
+            opacity: 1;
+            filter: drop-shadow(0 0 10px rgba(34, 197, 94, 0.9));
+        }
+
+        .reflector-shell {
+            animation: reflectorPulse 1.2s ease-in-out infinite;
+        }
+
+        .reflector-grid {
+            animation: reflectorSweep 3.5s linear infinite;
+        }
+
+        @keyframes reflectorPulse {
+            0%, 100% { stroke-opacity: 0.55; }
+            50% { stroke-opacity: 1; }
+        }
+
+        @keyframes reflectorSweep {
+            to { stroke-dashoffset: -56; }
         }
 
         /* --- Core Block Docking Transformation Kinematics --- */
@@ -428,6 +467,113 @@
         body.state-warping .thruster-plume {
             transform: scaleY(3.4) scaleX(1.5);
             filter: drop-shadow(0 12px 20px rgba(29, 78, 216, 0.95));
+        }
+
+        body.mouse-pilot #main-stage {
+            cursor: crosshair;
+        }
+
+        #flight-barrier {
+            display: none;
+        }
+
+        #enemy-retreat-barrier {
+            display: none;
+        }
+
+        body.mouse-pilot #flight-barrier {
+            position: absolute;
+            top: 6px;
+            left: 1rem;
+            right: 1rem;
+            z-index: 17;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 18px;
+            border-bottom: 2px solid rgba(220, 38, 38, 0.6);
+            background: linear-gradient(to bottom, rgba(220, 38, 38, 0.08), transparent);
+            color: var(--beam-red);
+            font: 700 0.58rem 'JetBrains Mono', monospace;
+            letter-spacing: 0.2em;
+            pointer-events: none;
+        }
+
+        body.mouse-pilot #enemy-retreat-barrier {
+            position: absolute;
+            top: 75%;
+            left: 1rem;
+            right: 1rem;
+            z-index: 17;
+            display: flex;
+            align-items: flex-start;
+            justify-content: flex-end;
+            height: 18px;
+            border-top: 2px dashed rgba(250, 204, 21, 0.75);
+            color: #A16207;
+            font: 700 0.58rem 'JetBrains Mono', monospace;
+            letter-spacing: 0.16em;
+            pointer-events: none;
+            animation: hostileBarrierPulse 1.8s ease-in-out infinite;
+        }
+
+        @keyframes hostileBarrierPulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        body.mouse-pilot #stage-assembly {
+            display: block;
+            width: 100%;
+            max-width: none;
+            height: 100%;
+        }
+
+        body.mouse-pilot #core-fighter-wrap {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 26;
+            width: clamp(210px, 26vw, 340px);
+            max-width: none;
+            margin: 0;
+            pointer-events: none;
+        }
+
+        body.mouse-pilot #telemetry-strip {
+            position: absolute;
+            top: 34px;
+            right: 1rem;
+            z-index: 28;
+            margin: 0;
+        }
+
+        body.mouse-pilot #clock-housing {
+            position: absolute;
+            bottom: 12px;
+            left: 12px;
+            z-index: 28;
+            width: min(480px, 42vw);
+        }
+
+        body.mouse-pilot #stage-assembly > .hide-in-focus {
+            position: absolute;
+            right: 1rem;
+            bottom: 12px;
+            z-index: 28;
+            width: min(600px, 48vw);
+            margin: 0 !important;
+            font-size: 0.62rem !important;
+            text-align: right !important;
+        }
+
+        body.mouse-pilot .digit-main,
+        body.mouse-pilot .digit-colon {
+            font-size: clamp(1.5rem, 5vw, 3.5rem);
+        }
+
+        body.mouse-pilot .digit-ms {
+            font-size: clamp(1rem, 2.5vw, 1.5rem);
         }
 
         /* --- Digital Clock Housing & Horizontal Swipe Animation --- */
@@ -691,6 +837,41 @@
                 padding: 0.75rem 0.85rem;
                 box-shadow: 5px 5px 0px var(--tactical-slate);
             }
+
+            body.mouse-pilot #stage-assembly {
+                width: 100%;
+            }
+
+            body.mouse-pilot #core-fighter-wrap {
+                width: clamp(170px, 32vw, 260px);
+            }
+
+            body.mouse-pilot #clock-housing {
+                width: min(400px, calc(100% - 24px));
+            }
+
+            body.mouse-pilot #stage-assembly > .hide-in-focus {
+                right: 12px;
+                bottom: 170px;
+                left: 12px;
+                width: auto;
+                text-align: center !important;
+            }
+        }
+
+        @media (max-width: 480px) {
+            body.mouse-pilot #stage-assembly > .hide-in-focus {
+                display: none;
+            }
+
+            body.mouse-pilot #core-fighter-wrap {
+                width: clamp(140px, 42vw, 190px);
+            }
+
+            body.mouse-pilot .digit-main,
+            body.mouse-pilot .digit-colon {
+                font-size: clamp(1.5rem, 8vw, 2.4rem);
+            }
         }
     </style>
 </head>
@@ -736,6 +917,7 @@
                 <div class="font-mono" style="font-size:0.7rem; text-align:right; color:#DBEAFE;">
                     <div>DRIVE: <strong id="drive-state-text" style="color:var(--vfin-yellow);">NOMINAL</strong></div>
                     <div>SYNC COUNT: <strong id="sync-count-text" style="color:#FFFFFF;">000</strong></div>
+                    <div>KILLS: <strong id="kill-count-text" style="color:var(--plasma-cyan);">000</strong></div>
                 </div>
                 <div id="status-pill" class="font-mono" style="padding:0.3rem 0.65rem; background:var(--tactical-slate); color:var(--vfin-yellow); border:1.5px solid var(--vfin-yellow); font-size:0.72rem; font-weight:800; letter-spacing:0.15em;">
                     REALSPACE
@@ -754,10 +936,13 @@
          CENTER STAGE: AUTHENTIC KUNIO OKAWARA FF-X7 CORE FIGHTER + CLOCK
          ===================================================================== -->
     <main id="main-stage" title="Hold [ENTER] or Press & Hold here to Charge Minovsky Warp">
+        <div id="flight-barrier" aria-hidden="true">UPPER FLIGHT LIMIT // DEFLECTOR BARRIER</div>
+        <div id="enemy-retreat-barrier" aria-hidden="true">HOSTILE TURNBACK // 75% DEPTH</div>
         <div id="stage-assembly">
 
             <!-- Detailed Technical SVG of the FF-X7 Core Fighter (Top-Down Dorsal View) -->
             <div id="core-fighter-wrap">
+                <div id="core-fighter-pilot">
                 <svg id="core-fighter-svg" viewBox="0 0 360 250" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <!-- Tactical Crosshair Axis Hairlines -->
                     <line x1="180" y1="0" x2="180" y2="245" stroke="#0F172A" stroke-width="1" stroke-dasharray="4 4" stroke-opacity="0.25"/>
@@ -881,11 +1066,19 @@
                         <!-- Yellow Fin Tip Beacon -->
                         <rect x="177" y="196" width="6" height="8" fill="#FACC15" stroke="#0F172A" stroke-width="1.5"/>
                     </g>
+
+                    <g id="reflector-shield" aria-hidden="true">
+                        <ellipse class="reflector-shell" cx="180" cy="125" rx="151" ry="117"
+                            fill="#22C55E" fill-opacity="0.035" stroke="#22C55E" stroke-width="2.5" stroke-dasharray="18 10"/>
+                        <ellipse class="reflector-grid" cx="180" cy="125" rx="142" ry="108"
+                            fill="none" stroke="#86EFAC" stroke-width="1.5" stroke-dasharray="2 13"/>
+                    </g>
                 </svg>
+                </div>
             </div>
 
             <!-- Telemetry Status Strip Above Clock -->
-            <div class="font-mono" style="display:flex; align-items:center; gap:0.65rem; margin-bottom:0.45rem; font-size:0.76rem; font-weight:800; letter-spacing:0.22em;">
+            <div id="telemetry-strip" class="font-mono" style="display:flex; align-items:center; gap:0.65rem; margin-bottom:0.45rem; font-size:0.76rem; font-weight:800; letter-spacing:0.22em;">
                 <span style="width:10px; height:10px; background:var(--beam-red); display:inline-block;"></span>
                 <span id="telemetry-banner">CORE SYNC // STANDBY</span>
                 <span style="width:10px; height:10px; background:var(--cobalt-blue); display:inline-block;"></span>
@@ -925,7 +1118,7 @@
 
             <!-- Action Instruction Line -->
             <div class="hide-in-focus font-mono" style="margin-top:0.85rem; font-size:0.72rem; color:var(--slate-muted); letter-spacing:0.14em; text-align:center; font-weight:700;">
-                HOLD <span style="color:var(--tactical-slate); background:var(--vfin-yellow); padding:1px 5px;">[SPACE]</span> WARP &nbsp;|&nbsp; <span style="color:var(--tactical-slate);">[C]</span> CORE BLOCK &nbsp;|&nbsp; <span style="color:var(--tactical-slate);">[T]</span> 12/24H &nbsp;|&nbsp; <span style="color:var(--tactical-slate);">[F]</span> FOCUS &nbsp;|&nbsp; <span style="color:var(--tactical-slate);">[S]</span> SOUND
+                HOLD <span style="color:var(--tactical-slate); background:var(--vfin-yellow); padding:1px 5px;">[SPACE]</span> WARP &nbsp;|&nbsp; <span style="color:var(--tactical-slate);">[M]</span> MOUSE PILOT / <span style="color:var(--tactical-slate);">[CLICK]</span> SHOOT HOSTILES &nbsp;|&nbsp; <span style="color:var(--tactical-slate);">[C]</span> CORE BLOCK &nbsp;|&nbsp; <span style="color:var(--tactical-slate);">[T]</span> 12/24H &nbsp;|&nbsp; <span style="color:var(--tactical-slate);">[F]</span> FOCUS &nbsp;|&nbsp; <span style="color:var(--tactical-slate);">[S]</span> SOUND
             </div>
         </div>
     </main>
@@ -954,6 +1147,9 @@
                 <button id="btn-core-block" type="button" class="btn-hud">
                     CHASSIS: <span id="chassis-text" style="color:var(--plasma-cyan);">FIGHTER</span> [C]
                 </button>
+                <button id="btn-mouse-pilot" type="button" class="btn-hud" aria-pressed="false" title="Toggle mouse-follow flight controls">
+                    MOUSE PILOT: OFF [M]
+                </button>
                 <button id="btn-format" type="button" class="btn-hud">
                     TIME: <span id="format-text" style="color:var(--vfin-yellow);">24H</span> [T]
                 </button>
@@ -981,13 +1177,17 @@
                 is24Hour: true,
                 isFocus: false,
                 isCoreBlock: false,
+                mousePilot: false,
                 soundEnabled: true,
                 syncIntervalMs: 5000,
                 lastSyncPerf: performance.now(),
+                lastEnemySpawnPerf: 0,
+                kills: 0,
                 syncCount: 0,
                 chargeStartPerf: 0,
                 chargeLevel: 0,      // 0.0 to 1.0
                 warpStartPerf: 0,
+                activeWarpDurationMs: 0,
                 warpDurationMs: 3000 // 3 seconds of hyperspace warp before blink-back
             };
 
@@ -1006,12 +1206,20 @@
             const elStatusPill = document.getElementById('status-pill');
             const elDriveText = document.getElementById('drive-state-text');
             const elSyncCount = document.getElementById('sync-count-text');
+            const elKillCount = document.getElementById('kill-count-text');
             const elFormatText = document.getElementById('format-text');
             const elChassisText = document.getElementById('chassis-text');
             const btnCoreBlock = document.getElementById('btn-core-block');
+            const btnMousePilot = document.getElementById('btn-mouse-pilot');
+            const fighterWrap = document.getElementById('core-fighter-wrap');
+            const stageAssembly = document.getElementById('stage-assembly');
+            const coreFighterSvg = document.getElementById('core-fighter-svg');
+            const mainStage = document.getElementById('main-stage');
             const canvas = document.getElementById('fx-canvas');
             const ctx = canvas.getContext('2d');
             let particles = [];
+            let shieldFlashTimer = null;
+            let shieldHideTimer = null;
             let audioContext = null;
             let chargingOscillator = null;
             let chargingGain = null;
@@ -1104,10 +1312,399 @@
                 canvas.width = window.innerWidth;
                 canvas.height = window.innerHeight;
             }
-            window.addEventListener('resize', resizeCanvas);
+            window.addEventListener('resize', () => {
+                resizeCanvas();
+                if (state.mousePilot) {
+                    const fighterRect = fighterWrap.getBoundingClientRect();
+                    moveFighterTo(
+                        fighterRect.left + fighterRect.width / 2,
+                        fighterRect.top + fighterRect.height / 2
+                    );
+                }
+            });
             resizeCanvas();
 
             const RX_COLORS = ['#1D4ED8', '#DC2626', '#FACC15', '#0F172A', '#38BDF8'];
+            const ENEMY_VARIANTS = [
+                { id: 'interceptor', size: 34, speed: 2.2, turnMs: 560, turnRadius: 38, trailLength: 20, trailWidth: 5, trailRgb: '220, 38, 38' },
+                { id: 'scout', size: 27, speed: 3.1, turnMs: 420, turnRadius: 28, trailLength: 15, trailWidth: 3, trailRgb: '56, 189, 248' },
+                { id: 'heavy', size: 41, speed: 1.45, turnMs: 760, turnRadius: 48, trailLength: 26, trailWidth: 7, trailRgb: '250, 204, 21' }
+            ];
+
+            function getFlightArea() {
+                const stageRect = mainStage.getBoundingClientRect();
+                return {
+                    left: stageRect.left + 8,
+                    top: stageRect.top + 26,
+                    right: stageRect.right - 8,
+                    bottom: stageRect.bottom - 8
+                };
+            }
+
+            function moveFighterTo(clientX, clientY) {
+                const area = getFlightArea();
+                const fighterRect = fighterWrap.getBoundingClientRect();
+                const minX = area.left + fighterRect.width / 2;
+                const maxX = area.right - fighterRect.width / 2;
+                const minY = area.top + fighterRect.height / 2;
+                const maxY = area.bottom - fighterRect.height / 2;
+                const centerX = Math.max(minX, Math.min(maxX, clientX));
+                const centerY = Math.max(minY, Math.min(maxY, clientY));
+                const assemblyRect = stageAssembly.getBoundingClientRect();
+
+                fighterWrap.style.left = `${centerX - assemblyRect.left - fighterRect.width / 2}px`;
+                fighterWrap.style.top = `${centerY - assemblyRect.top - fighterRect.height / 2}px`;
+            }
+
+            function spawnEnemy() {
+                const area = getFlightArea();
+                const variant = ENEMY_VARIANTS[Math.floor(Math.random() * ENEMY_VARIANTS.length)];
+                const size = variant.size * (0.9 + Math.random() * 0.2);
+                const horizontalExtent = size * 1.55;
+                const turnRadius = variant.turnRadius * (size / variant.size);
+                const spawnInset = Math.max(horizontalExtent + turnRadius * 2, (area.right - area.left) * 0.22);
+                const usableWidth = Math.max(1, area.right - area.left - spawnInset * 2);
+                const vx = (Math.random() - 0.5) * 0.55;
+                const speed = variant.speed * (0.82 + Math.random() * 0.36);
+                particles.push({
+                    type: 'enemy',
+                    variant: variant.id,
+                    x: area.left + spawnInset + Math.random() * usableWidth,
+                    y: area.top - size,
+                    vx,
+                    speed,
+                    size,
+                    heading: Math.atan2(-vx, speed),
+                    trail: [],
+                    turnDuration: variant.turnMs,
+                    turnRadius,
+                    phase: Math.random() * Math.PI * 2,
+                    turnDirection: Math.random() < 0.5 ? -1 : 1,
+                    coreBlock: Math.random() < 0.35,
+                    foldProgress: 0,
+                    retreating: false
+                });
+            }
+
+            function drawEnemy(enemy) {
+                const variant = ENEMY_VARIANTS.find((item) => item.id === enemy.variant);
+                const trail = enemy.trail;
+
+                if (trail.length > 1) {
+                    const gradient = ctx.createLinearGradient(
+                        trail[0].x, trail[0].y,
+                        trail[trail.length - 1].x, trail[trail.length - 1].y
+                    );
+                    gradient.addColorStop(0, `rgba(${variant.trailRgb}, 0)`);
+                    gradient.addColorStop(1, `rgba(${variant.trailRgb}, 0.82)`);
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.moveTo(trail[0].x, trail[0].y);
+                    for (let i = 1; i < trail.length; i++) {
+                        ctx.lineTo(trail[i].x, trail[i].y);
+                    }
+                    ctx.strokeStyle = gradient;
+                    ctx.lineWidth = variant.trailWidth;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    ctx.shadowColor = `rgba(${variant.trailRgb}, 0.8)`;
+                    ctx.shadowBlur = variant.trailWidth * 2;
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                ctx.save();
+                ctx.translate(enemy.x, enemy.y);
+                ctx.rotate(enemy.heading);
+                ctx.scale(enemy.size / 36, enemy.size / 36);
+                ctx.lineJoin = 'miter';
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#0F172A';
+                const foldProgress = enemy.coreBlock ? enemy.foldProgress : 0;
+
+                ctx.globalAlpha = 1 - foldProgress;
+                if (enemy.variant === 'heavy') {
+                    ctx.fillStyle = '#1E3A8A';
+                    ctx.beginPath();
+                    ctx.moveTo(-16, -10);
+                    ctx.lineTo(-64, -31);
+                    ctx.lineTo(-59, 17);
+                    ctx.lineTo(-23, 23);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(16, -10);
+                    ctx.lineTo(64, -31);
+                    ctx.lineTo(59, 17);
+                    ctx.lineTo(23, 23);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#DC2626';
+                    ctx.beginPath();
+                    ctx.moveTo(-18, -8);
+                    ctx.lineTo(-52, -24);
+                    ctx.lineTo(-46, -13);
+                    ctx.lineTo(-19, 1);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.moveTo(18, -8);
+                    ctx.lineTo(52, -24);
+                    ctx.lineTo(46, -13);
+                    ctx.lineTo(19, 1);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = '#E2E8F0';
+                    ctx.beginPath();
+                    ctx.moveTo(-17, -23);
+                    ctx.lineTo(17, -23);
+                    ctx.lineTo(24, 9);
+                    ctx.lineTo(14, 30);
+                    ctx.lineTo(0, 39);
+                    ctx.lineTo(-14, 30);
+                    ctx.lineTo(-24, 9);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = '#38BDF8';
+                    ctx.fillRect(-10, -12, 20, 18);
+                    ctx.strokeRect(-10, -12, 20, 18);
+                    ctx.fillStyle = '#FACC15';
+                    ctx.fillRect(-57, 2, 9, 6);
+                    ctx.fillRect(48, 2, 9, 6);
+                    ctx.fillStyle = '#1E293B';
+                    ctx.fillRect(-24, -27, 10, 13);
+                    ctx.fillRect(14, -27, 10, 13);
+                    ctx.fillStyle = '#38BDF8';
+                    ctx.fillRect(-21, -37, 4, 8);
+                    ctx.fillRect(17, -37, 4, 8);
+
+                } else if (enemy.variant === 'scout') {
+                    ctx.fillStyle = '#0F172A';
+                    ctx.beginPath();
+                    ctx.moveTo(-10, -12);
+                    ctx.lineTo(-43, -20);
+                    ctx.lineTo(-32, 10);
+                    ctx.lineTo(-13, 15);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(10, -12);
+                    ctx.lineTo(43, -20);
+                    ctx.lineTo(32, 10);
+                    ctx.lineTo(13, 15);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#1D4ED8';
+                    ctx.beginPath();
+                    ctx.moveTo(-10, -27);
+                    ctx.lineTo(10, -27);
+                    ctx.lineTo(14, 12);
+                    ctx.lineTo(0, 35);
+                    ctx.lineTo(-14, 12);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = '#38BDF8';
+                    ctx.beginPath();
+                    ctx.moveTo(-5, -15);
+                    ctx.lineTo(5, -15);
+                    ctx.lineTo(7, 3);
+                    ctx.lineTo(0, 12);
+                    ctx.lineTo(-7, 3);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = '#DC2626';
+                    ctx.fillRect(-38, -10, 7, 5);
+                    ctx.fillRect(31, -10, 7, 5);
+                    ctx.fillStyle = '#FACC15';
+                    ctx.fillRect(-3, 20, 6, 7);
+                    ctx.fillStyle = '#38BDF8';
+                    ctx.fillRect(-2, -36, 4, 8);
+
+                } else {
+                    ctx.fillStyle = '#DC2626';
+                    ctx.beginPath();
+                    ctx.moveTo(-12, -8);
+                    ctx.lineTo(-56, -28);
+                    ctx.lineTo(-47, 12);
+                    ctx.lineTo(-19, 18);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(12, -8);
+                    ctx.lineTo(56, -28);
+                    ctx.lineTo(47, 12);
+                    ctx.lineTo(19, 18);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.strokeStyle = '#F4F5F7';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(-17, -7);
+                    ctx.lineTo(-43, -21);
+                    ctx.lineTo(-37, 5);
+                    ctx.moveTo(17, -7);
+                    ctx.lineTo(43, -21);
+                    ctx.lineTo(37, 5);
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#E2E8F0';
+                    ctx.strokeStyle = '#0F172A';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(-12, -22);
+                    ctx.lineTo(12, -22);
+                    ctx.lineTo(18, 8);
+                    ctx.lineTo(11, 25);
+                    ctx.lineTo(0, 34);
+                    ctx.lineTo(-11, 25);
+                    ctx.lineTo(-18, 8);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.shadowBlur = 0;
+                    ctx.fillStyle = '#38BDF8';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(-7, -12);
+                    ctx.lineTo(7, -12);
+                    ctx.lineTo(9, 5);
+                    ctx.lineTo(0, 16);
+                    ctx.lineTo(-9, 5);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = '#FACC15';
+                    ctx.fillRect(-49, -4, 8, 5);
+                    ctx.fillRect(41, -4, 8, 5);
+                    ctx.fillStyle = '#1E293B';
+                    ctx.fillRect(-24, -23, 9, 12);
+                    ctx.fillRect(15, -23, 9, 12);
+                    ctx.fillStyle = '#38BDF8';
+                    ctx.fillRect(-21, -34, 3, 8);
+                    ctx.fillRect(18, -34, 3, 8);
+                }
+                ctx.globalAlpha = 1;
+
+                if (foldProgress > 0) {
+                    if (enemy.variant === 'heavy') {
+                        ctx.fillStyle = '#E2E8F0';
+                        ctx.beginPath();
+                        ctx.moveTo(-17, -23);
+                        ctx.lineTo(17, -23);
+                        ctx.lineTo(24, 9);
+                        ctx.lineTo(14, 30);
+                        ctx.lineTo(0, 39);
+                        ctx.lineTo(-14, 30);
+                        ctx.lineTo(-24, 9);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.stroke();
+                        ctx.fillStyle = '#38BDF8';
+                        ctx.fillRect(-10, -12, 20, 18);
+                        ctx.strokeRect(-10, -12, 20, 18);
+                        ctx.fillStyle = '#1E293B';
+                        ctx.fillRect(-24, -27, 10, 13);
+                        ctx.fillRect(14, -27, 10, 13);
+                        ctx.fillStyle = '#38BDF8';
+                        ctx.fillRect(-21, -37, 4, 8);
+                        ctx.fillRect(17, -37, 4, 8);
+                    } else if (enemy.variant === 'scout') {
+                        ctx.fillStyle = '#1D4ED8';
+                        ctx.beginPath();
+                        ctx.moveTo(-10, -27);
+                        ctx.lineTo(10, -27);
+                        ctx.lineTo(14, 12);
+                        ctx.lineTo(0, 35);
+                        ctx.lineTo(-14, 12);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.stroke();
+                        ctx.fillStyle = '#38BDF8';
+                        ctx.beginPath();
+                        ctx.moveTo(-5, -15);
+                        ctx.lineTo(5, -15);
+                        ctx.lineTo(7, 3);
+                        ctx.lineTo(0, 12);
+                        ctx.lineTo(-7, 3);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.stroke();
+                        ctx.fillStyle = '#FACC15';
+                        ctx.fillRect(-3, 20, 6, 7);
+                        ctx.fillStyle = '#38BDF8';
+                        ctx.fillRect(-2, -36, 4, 8);
+                    } else {
+                        ctx.fillStyle = '#E2E8F0';
+                        ctx.strokeStyle = '#0F172A';
+                        ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        ctx.moveTo(-12, -22);
+                        ctx.lineTo(12, -22);
+                        ctx.lineTo(18, 8);
+                        ctx.lineTo(11, 25);
+                        ctx.lineTo(0, 34);
+                        ctx.lineTo(-11, 25);
+                        ctx.lineTo(-18, 8);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.stroke();
+                        ctx.fillStyle = '#38BDF8';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.moveTo(-7, -12);
+                        ctx.lineTo(7, -12);
+                        ctx.lineTo(9, 5);
+                        ctx.lineTo(0, 16);
+                        ctx.lineTo(-9, 5);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.stroke();
+                        ctx.fillStyle = '#1E293B';
+                        ctx.fillRect(-24, -23, 9, 12);
+                        ctx.fillRect(15, -23, 9, 12);
+                        ctx.fillStyle = '#38BDF8';
+                        ctx.fillRect(-21, -34, 3, 8);
+                        ctx.fillRect(18, -34, 3, 8);
+                    }
+                }
+
+                ctx.restore();
+            }
+
+            function awardEnemyKill(x, y, shieldHit = false) {
+                state.kills += 1;
+                elKillCount.textContent = String(state.kills).padStart(3, '0');
+                particles.push({
+                    type: 'impact',
+                    x,
+                    y,
+                    radius: 8,
+                    alpha: 0.95,
+                    color: shieldHit ? '#22C55E' : '#FACC15'
+                });
+                if (shieldHit) {
+                    body.classList.add('shield-active', 'shield-impact');
+                    clearTimeout(shieldFlashTimer);
+                    clearTimeout(shieldHideTimer);
+                    shieldFlashTimer = setTimeout(() => body.classList.remove('shield-impact'), 220);
+                    shieldHideTimer = setTimeout(() => body.classList.remove('shield-active'), 700);
+                }
+                playTone(shieldHit ? 260 : 180, 0.08, 0.025, 'square');
+            }
 
             /**
              * Spawns horizontal thruster streaks rushing toward center lock
@@ -1118,7 +1715,7 @@
                 const spreadY = canvas.height * 0.34;
 
                 for (let i = 0; i < count; i++) {
-                    const fromLeft = i % 2 === 0;
+                    const fromLeft = Math.random() < 0.5;
                     const speed = 34 + Math.random() * 24;
                     particles.push({
                         type: 'swipe',
@@ -1181,6 +1778,18 @@
             function renderParticles() {
                 ctx.clearRect(0, 0, canvas.width, canvas.height);
                 const centerX = canvas.width / 2;
+                const flightArea = state.mousePilot ? getFlightArea() : null;
+                const frameTime = performance.now();
+                let shield = null;
+                if (state.mousePilot && state.mode === 'IDLE') {
+                    const fighterRect = coreFighterSvg.getBoundingClientRect();
+                    shield = {
+                        x: fighterRect.left + fighterRect.width / 2,
+                        y: fighterRect.top + fighterRect.height / 2,
+                        radiusX: fighterRect.width * (151 / 360),
+                        radiusY: fighterRect.height * (117 / 250)
+                    };
+                }
 
                 for (let i = particles.length - 1; i >= 0; i--) {
                     const p = particles[i];
@@ -1216,6 +1825,61 @@
                         ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
                         ctx.restore();
 
+                    } else if (p.type === 'enemy') {
+                        p.phase += 0.04;
+                        const horizontalExtent = p.size * 1.55;
+                        const spawnInset = Math.max(horizontalExtent + p.turnRadius * 2, (flightArea.right - flightArea.left) * 0.22);
+                        const retreatLine = flightArea.top + (flightArea.bottom - flightArea.top) * 0.75;
+
+                        if (!p.turning && !p.retreating && p.y >= retreatLine) {
+                            p.turning = true;
+                            p.turnStartX = p.x;
+                            p.turnStartY = p.y;
+                            p.turnStartTime = frameTime;
+                        }
+
+                        if (p.turning) {
+                            const progress = Math.min(1, (frameTime - p.turnStartTime) / p.turnDuration);
+                            const angle = progress * Math.PI;
+                            p.foldProgress = p.coreBlock ? progress : 0;
+                            p.x = p.turnStartX + p.turnDirection * p.turnRadius * (1 - Math.cos(angle));
+                            p.y = p.turnStartY + p.turnRadius * Math.sin(angle);
+                            p.heading = Math.atan2(-p.turnDirection * Math.sin(angle), Math.cos(angle));
+                            if (progress >= 1) {
+                                p.turning = false;
+                                p.retreating = true;
+                                p.heading = Math.PI;
+                                p.foldProgress = p.coreBlock ? 1 : 0;
+                            }
+                        } else if (p.retreating) {
+                            p.x += p.vx + Math.sin(p.phase) * 0.45;
+                            p.y -= p.speed;
+                            p.heading = Math.atan2(-p.vx, -p.speed);
+                        } else {
+                            p.x += p.vx + Math.sin(p.phase) * 0.45;
+                            p.y += p.speed;
+                            p.heading = Math.atan2(-p.vx, p.speed);
+                        }
+
+                        p.x = Math.max(flightArea.left + spawnInset, Math.min(flightArea.right - spawnInset, p.x));
+                        if (shield) {
+                            const dx = (p.x - shield.x) / (shield.radiusX + p.size * 1.55);
+                            const dy = (p.y - shield.y) / (shield.radiusY + p.size);
+                            if (dx * dx + dy * dy <= 1) {
+                                particles.splice(i, 1);
+                                awardEnemyKill(p.x, p.y, true);
+                                continue;
+                            }
+                        }
+                        if ((p.retreating && p.y + p.size < flightArea.top) || p.y - p.size > flightArea.bottom) {
+                            particles.splice(i, 1);
+                            continue;
+                        }
+                        p.trail.push({ x: p.x, y: p.y });
+                        const variant = ENEMY_VARIANTS.find((item) => item.id === p.variant);
+                        if (p.trail.length > variant.trailLength) p.trail.shift();
+                        drawEnemy(p);
+
                     } else if (p.type === 'warp') {
                         p.y += p.vy;
                         p.vy += 0.9;
@@ -1227,6 +1891,54 @@
                         ctx.globalAlpha = p.alpha;
                         ctx.fillStyle = p.color;
                         ctx.fillRect(p.x - p.thickness / 2, p.y - p.length, p.thickness, p.length);
+                        ctx.restore();
+
+                    } else if (p.type === 'shot') {
+                        p.y += p.vy;
+                        p.alpha -= 0.012;
+                        if (p.alpha <= 0 || p.y + p.length < 0) {
+                            particles.splice(i, 1);
+                            continue;
+                        }
+                        const hitIndex = particles.findIndex((target) =>
+                            target.type === 'enemy' &&
+                            Math.abs(target.x - p.x) < target.size * 1.55 &&
+                            p.y <= target.y + target.size * 1.05 &&
+                            p.y + p.length >= target.y - target.size * 1.05
+                        );
+                        if (hitIndex !== -1) {
+                            particles.splice(i, 1);
+                            const enemyIndex = hitIndex > i ? hitIndex - 1 : hitIndex;
+                            const enemy = particles[enemyIndex];
+                            particles.splice(enemyIndex, 1);
+                            i = Math.min(i, particles.length);
+                            awardEnemyKill(enemy.x, enemy.y);
+                            continue;
+                        }
+                        ctx.save();
+                        ctx.globalAlpha = p.alpha;
+                        ctx.fillStyle = p.color;
+                        ctx.shadowColor = p.color;
+                        ctx.shadowBlur = 10;
+                        ctx.fillRect(p.x - p.thickness / 2, p.y, p.thickness, p.length);
+                        ctx.restore();
+
+                    } else if (p.type === 'impact') {
+                        p.radius += 3.5;
+                        p.alpha -= 0.055;
+                        if (p.alpha <= 0) {
+                            particles.splice(i, 1);
+                            continue;
+                        }
+                        ctx.save();
+                        ctx.globalAlpha = p.alpha;
+                        ctx.strokeStyle = p.color;
+                        ctx.shadowColor = p.color;
+                        ctx.shadowBlur = 14;
+                        ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                        ctx.stroke();
                         ctx.restore();
                     }
                 }
@@ -1386,6 +2098,58 @@
                 triggerCenterSwipe();
             }
 
+            function toggleMousePilot() {
+                state.mousePilot = !state.mousePilot;
+                body.classList.toggle('mouse-pilot', state.mousePilot);
+                btnMousePilot.classList.toggle('active', state.mousePilot);
+                btnMousePilot.setAttribute('aria-pressed', state.mousePilot ? 'true' : 'false');
+                btnMousePilot.textContent = state.mousePilot ? 'MOUSE PILOT: ON [M]' : 'MOUSE PILOT: OFF [M]';
+                mainStage.title = state.mousePilot
+                    ? 'Move the fighter with your mouse; click to shoot; press M to exit pilot mode'
+                    : 'Hold [ENTER] or Press & Hold here to Charge Minovsky Warp';
+                if (state.mousePilot) {
+                    const area = getFlightArea();
+                    moveFighterTo((area.left + area.right) / 2, (area.top + area.bottom) / 2);
+                    state.lastEnemySpawnPerf = performance.now() - 1200;
+                } else {
+                    fighterWrap.style.left = '';
+                    fighterWrap.style.top = '';
+                    particles = particles.filter((particle) => particle.type !== 'enemy');
+                    clearTimeout(shieldFlashTimer);
+                    clearTimeout(shieldHideTimer);
+                    body.classList.remove('shield-active', 'shield-impact');
+                }
+                playClickSound();
+            }
+
+            function fireShot() {
+                if (!state.mousePilot || state.mode !== 'IDLE') return;
+
+                const fighterRect = coreFighterSvg.getBoundingClientRect();
+                const noseX = fighterRect.left + fighterRect.width / 2;
+                const noseY = fighterRect.top + fighterRect.height * 0.04;
+                for (const offset of [-4, 4]) {
+                    particles.push({
+                        type: 'shot',
+                        x: noseX + offset,
+                        y: noseY,
+                        vy: -16,
+                        length: 22,
+                        thickness: 3,
+                        color: '#38BDF8',
+                        alpha: 1
+                    });
+                }
+                playTone(820, 0.045, 0.02, 'square');
+            }
+
+            window.addEventListener('pointermove', (event) => {
+                if (!state.mousePilot || state.mode !== 'IDLE') return;
+                moveFighterTo(event.clientX, event.clientY);
+            });
+
+            mainStage.addEventListener('click', fireShot);
+
             /**
              * Main 60fps Chronometer & State Update Loop
              */
@@ -1472,6 +2236,11 @@
                     elGaugeReadout.textContent = 'PHASE RE-ENTRY // BLINKING';
                 }
 
+                if (state.mousePilot && state.mode === 'IDLE' && nowPerf - state.lastEnemySpawnPerf >= 1200) {
+                    spawnEnemy();
+                    state.lastEnemySpawnPerf = nowPerf;
+                }
+
                 renderParticles();
                 requestAnimationFrame(tick);
             }
@@ -1506,6 +2275,8 @@
                     }
                 } else if (e.key === 'c' || e.key === 'C') {
                     toggleCoreBlockMode();
+                } else if (e.key === 'm' || e.key === 'M') {
+                    if (!e.repeat) toggleMousePilot();
                 } else if (e.key === 'f' || e.key === 'F') {
                     state.isFocus = !state.isFocus;
                     body.classList.toggle('focus-mode', state.isFocus);
@@ -1534,14 +2305,15 @@
             });
 
             // Mouse / Touch Hold Parity on Stage & Warp Button
-            const mainStage = document.getElementById('main-stage');
             const btnWarpHold = document.getElementById('btn-warp-hold');
 
             function bindHoldEvents(el) {
                 el.addEventListener('mousedown', (e) => {
+                    if (el === mainStage && state.mousePilot) return;
                     if (e.button === 0) beginWarpCharge();
                 });
                 el.addEventListener('touchstart', (e) => {
+                    if (el === mainStage && state.mousePilot) return;
                     e.preventDefault();
                     beginWarpCharge();
                 }, { passive: false });
@@ -1575,6 +2347,11 @@
             btnCoreBlock.addEventListener('click', (e) => {
                 e.stopPropagation();
                 toggleCoreBlockMode();
+            });
+
+            btnMousePilot.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleMousePilot();
             });
 
             document.getElementById('btn-format').addEventListener('click', (e) => {
