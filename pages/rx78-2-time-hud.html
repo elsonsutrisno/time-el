@@ -32,6 +32,14 @@
       --rx-muted: rgba(241, 244, 249, 0.65);
     }
 
+    body.dark-theme:not(.alert-mode) {
+      --rx-white: #101319;
+      --rx-dark: #F1F4F9;
+      --rx-grid: rgba(241, 244, 249, 0.08);
+      --rx-surface: rgba(241, 244, 249, 0.1);
+      --rx-muted: rgba(241, 244, 249, 0.65);
+    }
+
     * {
       border-radius: 0px !important;
       box-sizing: border-box;
@@ -266,9 +274,12 @@
       <div id="headerAccentBar" class="w-2 bg-[#0055A4] transition-colors"></div>
       <div>
         <div class="flex flex-wrap items-center gap-2">
-          <span
-            class="px-1.5 py-0.5 text-[10px] sm:text-xs font-bold tracking-widest bg-[#0055A4] text-[#F8F9FA]">E.F.S.F.</span>
-          <span class="text-xs sm:text-sm font-bold tracking-[0.18em] rx-text-main">RX-78-2 // CORE BLOCK</span>
+          <a href="../index.html" title="Return to TIME/EL home" aria-label="Return to TIME/EL home"
+            class="flex flex-wrap items-center gap-2 no-underline cursor-pointer">
+            <span
+              class="px-1.5 py-0.5 text-[10px] sm:text-xs font-bold tracking-widest bg-[#0055A4] text-[#F8F9FA]">E.F.S.F.</span>
+            <span class="text-xs sm:text-sm font-bold tracking-[0.18em] rx-text-main">RX-78-2 // CORE BLOCK</span>
+          </a>
           <!-- Mode Selector: CLK (Clock) / CHR (Stopwatch) / TMR (Countdown) -->
           <div class="flex items-center gap-1 ml-0 sm:ml-2">
             <button data-mode="CLK"
@@ -503,6 +514,13 @@
         12H [T]
       </button>
 
+      <!-- Cycle automatic or manual background theme -->
+      <button id="themeBtn"
+        title="Cycle theme: auto (light 06:00-17:59, dark 18:00-05:59 local), light, dark"
+        class="rx-btn px-3 py-1.5 text-xs font-mono-tech font-bold rx-surface-btn hover:bg-[#0055A4] hover:text-[#F8F9FA]">
+        THEME: LIGHT
+      </button>
+
       <!-- Procedural Mecha SFX Toggle -->
       <button id="sfxBtn" title="Toggle Web Audio Mecha SFX [M]"
         class="rx-btn px-3 py-1.5 text-xs font-mono-tech font-bold bg-[#0055A4] text-[#F8F9FA] hover:bg-[#004485]">
@@ -576,6 +594,7 @@
       const boostBtn = document.getElementById('boostBtn');
       const alertBtn = document.getElementById('alertBtn');
       const formatBtn = document.getElementById('formatBtn');
+      const themeBtn = document.getElementById('themeBtn');
       const sfxBtn = document.getElementById('sfxBtn');
       const crtBtn = document.getElementById('crtBtn');
       const focusBtn = document.getElementById('focusBtn');
@@ -602,7 +621,8 @@
             cycleIntervalMs,
             sfxEnabled,
             crtEnabled,
-            alertMode
+            alertMode,
+            themeMode
           }));
         } catch (err) {
           // Ignore storage quota or sandbox errors
@@ -618,6 +638,10 @@
       let sfxEnabled = typeof savedPrefs.sfxEnabled === 'boolean' ? savedPrefs.sfxEnabled : true;
       let crtEnabled = typeof savedPrefs.crtEnabled === 'boolean' ? savedPrefs.crtEnabled : false;
       let alertMode = typeof savedPrefs.alertMode === 'boolean' ? savedPrefs.alertMode : false;
+      let themeMode = ['auto', 'light', 'dark'].includes(savedPrefs.themeMode)
+        ? savedPrefs.themeMode
+        : (savedPrefs.autoThemeEnabled === true ? 'auto' : 'light');
+      let lastAppliedDarkTheme = null;
 
       // Multi-Mode Chrono State: 'CLK' (Clock) | 'CHR' (Stopwatch) | 'TMR' (Countdown)
       let chronoMode = 'CLK';
@@ -1026,6 +1050,7 @@
         const dtNorm = Math.min(rawDt / 16.6667, 3.0);
 
         const currentDate = new Date();
+        updateTheme(currentDate);
         updateClockDigits(now, currentDate);
 
         // Smooth multi-plane parallax interpolation
@@ -1262,8 +1287,21 @@
       // =========================================================================
       // UI SYNC & CONTROL BINDINGS
       // =========================================================================
+      function updateTheme(dateObj) {
+        const hour = dateObj.getHours();
+        const shouldUseDarkTheme = themeMode === 'dark' || (themeMode === 'auto' && (hour < 6 || hour >= 18));
+        if (shouldUseDarkTheme !== lastAppliedDarkTheme) {
+          lastAppliedDarkTheme = shouldUseDarkTheme;
+          document.body.classList.toggle('dark-theme', shouldUseDarkTheme);
+        }
+      }
+
       function syncUiFromState() {
         formatBtn.textContent = is24Hour ? '24H [T]' : '12H [T]';
+        themeBtn.textContent = themeMode === 'auto'
+          ? 'THEME: AUTO (TIME)'
+          : `THEME: ${themeMode.toUpperCase()}`;
+        updateTheme(new Date());
 
         sfxBtn.textContent = sfxEnabled ? 'SFX: ON [M]' : 'SFX: OFF [M]';
         sfxBtn.className = sfxEnabled
@@ -1443,6 +1481,13 @@
         playUiClick(1160);
       }
 
+      function cycleTheme() {
+        themeMode = themeMode === 'auto' ? 'light' : themeMode === 'light' ? 'dark' : 'auto';
+        savePrefs();
+        syncUiFromState();
+        playUiClick(themeMode === 'dark' ? 1420 : 980);
+      }
+
       function toggleSfx() {
         sfxEnabled = !sfxEnabled;
         savePrefs();
@@ -1485,6 +1530,7 @@
 
       alertBtn.addEventListener('click', toggleAlertMode);
       formatBtn.addEventListener('click', toggleTimeFormat);
+      themeBtn.addEventListener('click', cycleTheme);
       sfxBtn.addEventListener('click', toggleSfx);
       crtBtn.addEventListener('click', toggleCrt);
       focusBtn.addEventListener('click', toggleHud);
