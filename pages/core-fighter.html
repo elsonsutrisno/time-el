@@ -133,69 +133,110 @@
         }
 
         /* =====================================================================
-           HORIZONTAL MECHA HUD SHUTTERS (PERIODIC CENTER-LOCK SWIPE)
+           VERTICAL MECHA HUD SHUTTERS (PERIODIC CENTER-LOCK SWIPE)
            ===================================================================== */
         .hud-shutter {
             position: fixed;
-            top: 50%;
-            width: 48vw;
-            height: 260px;
+            left: 0;
+            width: 100%;
+            height: 50vh;
             pointer-events: none;
             z-index: 18;
             display: flex;
-            flex-direction: column;
+            flex-direction: row;
             justify-content: space-between;
             transition: transform 0.55s var(--ease-retract);
             will-change: transform;
+            -webkit-mask-image: linear-gradient(to right, #000 0%, rgba(0, 0, 0, 0.85) 8%, rgba(0, 0, 0, 0.35) 20%, transparent 32%, transparent 68%, rgba(0, 0, 0, 0.35) 80%, rgba(0, 0, 0, 0.85) 92%, #000 100%);
+            mask-image: linear-gradient(to right, #000 0%, rgba(0, 0, 0, 0.85) 8%, rgba(0, 0, 0, 0.35) 20%, transparent 32%, transparent 68%, rgba(0, 0, 0, 0.35) 80%, rgba(0, 0, 0, 0.85) 92%, #000 100%);
         }
 
-        .hud-shutter.left {
-            left: 0;
-            transform: translateY(-50%) translateX(-105%);
+        .hud-shutter::before,
+        .hud-shutter::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            opacity: var(--shutter-charge, 0);
         }
 
-        .hud-shutter.right {
-            right: 0;
-            transform: translateY(-50%) translateX(105%);
+        .hud-shutter::before {
+            z-index: 2;
+            background:
+                repeating-linear-gradient(to right, rgba(15, 23, 42, 0.08) 0 1px, transparent 1px 18px),
+                repeating-linear-gradient(to bottom, rgba(15, 23, 42, 0.24) 0 1px, transparent 1px 7px);
+        }
+
+        .hud-shutter::after {
+            z-index: 3;
+            background:
+                linear-gradient(to right, rgba(15, 23, 42, 0.28), rgba(15, 23, 42, 0.14) 15%, transparent 32%, transparent 68%, rgba(15, 23, 42, 0.14) 85%, rgba(15, 23, 42, 0.28)),
+                linear-gradient(to bottom, rgba(29, 78, 216, 0.1), transparent 35%, transparent 65%, rgba(220, 38, 38, 0.1));
+        }
+
+        .hud-shutter.top {
+            top: 0;
+            transform: translateY(-105%);
+        }
+
+        .hud-shutter.bottom {
+            top: auto;
+            bottom: 0;
+            transform: translateY(105%);
         }
 
         /* Periodic Center-Lock Snap */
-        body.sync-locked .hud-shutter.left {
-            transform: translateY(-50%) translateX(-22%);
+        body.sync-locked .hud-shutter.top {
+            transform: translateY(-22%);
             transition: transform 0.22s var(--ease-snap);
         }
 
-        body.sync-locked .hud-shutter.right {
-            transform: translateY(-50%) translateX(22%);
+        body.sync-locked .hud-shutter.bottom {
+            transform: translateY(22%);
             transition: transform 0.22s var(--ease-snap);
+        }
+
+        body.sync-locked .hud-shutter {
+            --shutter-charge: 0.32;
         }
 
         /* Charging Compression */
-        body.state-charging .hud-shutter.left {
-            transform: translateY(-50%) translateX(-45%);
-            transition: transform 0.4s ease-out;
+        body.state-charging .hud-shutter {
+            z-index: 35;
         }
 
-        body.state-charging .hud-shutter.right {
-            transform: translateY(-50%) translateX(45%);
-            transition: transform 0.4s ease-out;
+        body.state-charging .hud-shutter.top {
+            transform: translateY(var(--shutter-top-offset, -100%));
+            transition: none;
         }
 
-        /* Keep horizontal shutters hidden off-screen during vertical hyperspace warp */
-        body.state-warping .hud-shutter.left {
-            transform: translateY(-50%) translateX(-105%);
+        body.state-charging .hud-shutter.bottom {
+            transform: translateY(var(--shutter-bottom-offset, 100%));
+            transition: none;
+        }
+
+        /* Keep vertical shutters hidden off-screen during hyperspace warp */
+        body.state-warping .hud-shutter.top {
+            transform: translateY(-105%);
             transition: transform 0.16s var(--ease-snap);
         }
 
-        body.state-warping .hud-shutter.right {
-            transform: translateY(-50%) translateX(105%);
+        body.state-warping .hud-shutter.bottom {
+            transform: translateY(105%);
             transition: transform 0.16s var(--ease-snap);
         }
 
-        .shutter-bar-blue { height: 4px; background: var(--cobalt-blue); width: 100%; }
-        .shutter-bar-red { height: 6px; background: var(--beam-red); width: 85%; }
-        .shutter-bar-yellow { height: 3px; background: var(--vfin-yellow); width: 70%; }
-        .shutter-bar-slate { height: 2px; background: var(--tactical-slate); width: 95%; }
+        .hud-shutter > div {
+            position: relative;
+            z-index: 1;
+            flex: 0 0 auto;
+            opacity: var(--shutter-charge, 0);
+        }
+
+        .shutter-bar-blue { width: 4px; background: var(--cobalt-blue); height: 100%; }
+        .shutter-bar-red { width: 6px; background: var(--beam-red); height: 85%; }
+        .shutter-bar-yellow { width: 3px; background: var(--vfin-yellow); height: 70%; }
+        .shutter-bar-slate { width: 2px; background: var(--tactical-slate); height: 95%; }
 
         /* =====================================================================
            HEADER & FOOTER CHROME
@@ -884,18 +925,34 @@
     <!-- High-Velocity Thruster & Hyperspace Streak Canvas -->
     <canvas id="fx-canvas" aria-hidden="true"></canvas>
 
-    <!-- Left & Right Horizontal Mecha Shutters -->
-    <div class="hud-shutter left" aria-hidden="true">
+    <!-- Top & Bottom Vertical Mecha Shutters -->
+    <div class="hud-shutter top" aria-hidden="true">
+        <div class="shutter-bar-blue"></div>
+        <div class="shutter-bar-slate"></div>
+        <div class="shutter-bar-blue"></div>
+        <div class="shutter-bar-yellow"></div>
+        <div class="shutter-bar-slate"></div>
+        <div class="shutter-bar-red"></div>
         <div class="shutter-bar-blue"></div>
         <div class="shutter-bar-slate"></div>
         <div class="shutter-bar-yellow"></div>
+        <div class="shutter-bar-slate"></div>
+        <div class="shutter-bar-blue"></div>
         <div class="shutter-bar-red"></div>
         <div class="shutter-bar-blue"></div>
     </div>
-    <div class="hud-shutter right" aria-hidden="true">
+    <div class="hud-shutter bottom" aria-hidden="true">
+        <div class="shutter-bar-blue"></div>
+        <div class="shutter-bar-slate"></div>
+        <div class="shutter-bar-blue"></div>
+        <div class="shutter-bar-yellow"></div>
+        <div class="shutter-bar-slate"></div>
+        <div class="shutter-bar-red"></div>
         <div class="shutter-bar-blue"></div>
         <div class="shutter-bar-slate"></div>
         <div class="shutter-bar-yellow"></div>
+        <div class="shutter-bar-slate"></div>
+        <div class="shutter-bar-blue"></div>
         <div class="shutter-bar-red"></div>
         <div class="shutter-bar-blue"></div>
     </div>
@@ -1985,6 +2042,13 @@
             /**
              * PHASE 1: Hold Enter / Pointer Down -> Spool Minovsky Warp Capacitor
              */
+            function setShutterCharge(level) {
+                const retraction = (1 - level) * 100;
+                body.style.setProperty('--shutter-charge', (level * 0.55).toFixed(3));
+                body.style.setProperty('--shutter-top-offset', `-${retraction}%`);
+                body.style.setProperty('--shutter-bottom-offset', `${retraction}%`);
+            }
+
             function beginWarpCharge() {
                 if (state.mode !== 'IDLE') return;
 
@@ -1992,6 +2056,7 @@
                 state.mode = 'CHARGING';
                 state.chargeStartPerf = performance.now();
                 state.chargeLevel = 0;
+                setShutterCharge(0);
                 startChargingSound();
                 playTone(64, 0.08, 0.018, 'square');
 
@@ -2017,6 +2082,7 @@
                     stopChargingSound(false);
                     state.mode = 'IDLE';
                     state.chargeLevel = 0;
+                    setShutterCharge(0);
                     state.lastSyncPerf = performance.now();
                     body.classList.remove('state-charging');
                     elStatusPill.textContent = 'REALSPACE';
@@ -2032,6 +2098,7 @@
                 state.activeWarpDurationMs = Math.round(3000 * state.chargeLevel);
                 state.mode = 'WARPING';
                 state.warpStartPerf = performance.now();
+                setShutterCharge(0);
                 playWarpSound();
 
                 body.classList.remove('state-charging');
@@ -2208,6 +2275,7 @@
                 } else if (state.mode === 'CHARGING') {
                     const chargeElapsed = nowPerf - state.chargeStartPerf;
                     state.chargeLevel = Math.min(1, chargeElapsed / 1200);
+                    setShutterCharge(state.chargeLevel);
                     const pct = Math.round(state.chargeLevel * 100);
                     elGaugeFill.style.width = `${pct}%`;
                     elGaugeReadout.textContent = pct >= 100 ? 'WARP CAPACITOR: 100% [RELEASE SPACE]' : `SPOOLING DRIVE: ${pct}%`;
