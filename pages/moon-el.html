@@ -1,0 +1,4547 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ffffff">
+    <title>TIME/EL | Moon</title>
+    <script src="https://cdn.jsdelivr.net/npm/suncalc@1.9.0/suncalc.js"></script>
+    <script>
+        (function () {
+            try {
+                const savedTheme = localStorage.getItem('moon-el-theme');
+                if (savedTheme === 'dark' || savedTheme === 'light') {
+                    document.documentElement.setAttribute('data-theme', savedTheme);
+                }
+                const savedTimeLayer = localStorage.getItem('moon-el-time-layer');
+                if (savedTimeLayer === 'front') {
+                    document.documentElement.classList.add('time-front');
+                }
+                const savedClockFormat = localStorage.getItem('moon-el-clock-format');
+                document.documentElement.setAttribute('data-clock-format', savedClockFormat === '12' ? '12' : '24');
+            } catch (e) { }
+        })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Google+Sans:opsz,wght@17..18,400;17..18,500;17..18,600;17..18,700&display=swap"
+        rel="stylesheet" />
+    <style>
+        :root {
+            --bg-obsidian: #05070d;
+            --bg-deep: #090d1a;
+            --glass-bg: rgba(13, 18, 33, 0.72);
+            --glass-border: rgba(255, 255, 255, 0.11);
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --accent-indigo: #818cf8;
+            --accent-emerald: #34d399;
+            --accent-amber: #fcd34d;
+            --accent-amber-soft: rgba(251, 191, 36, 0.16);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(ellipse at 50% 42%, #0d1428 0%, #05070d 72%, #020307 100%);
+            color: var(--text-primary);
+            font-family: "Google Sans", sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .mono {
+            font-family: "Google Sans", sans-serif;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Full-viewport background & orbital canvas */
+        #lunarCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 3;
+        }
+
+        html.time-front #lunarCanvas {
+            z-index: 2;
+        }
+
+        .moon-background-time {
+            position: fixed;
+            left: 50%;
+            top: 50%;
+            z-index: 2;
+            transform: translate(-50%, -50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: max-content;
+            max-width: 82%;
+            pointer-events: none;
+            text-align: center;
+            opacity: 1;
+            filter: blur(2.5px);
+            transition: opacity 0.35s ease, filter 0.35s ease;
+        }
+
+        html.time-front .moon-background-time {
+            z-index: 4;
+            padding: 14px 22px 12px;
+            filter: none;
+            border: 1px solid rgba(203, 213, 225, 0.14);
+            border-radius: 8px;
+            background: rgba(5, 7, 13, 0.38);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        .moon-background-time .live-clock {
+            color: rgba(203, 213, 225, 0.28);
+            font-size: clamp(64px, 12vw, 128px);
+            line-height: 0.9;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+            text-shadow:
+                0 0 10px rgba(226, 232, 240, 0.16),
+                0 4px 18px rgba(0, 0, 0, 0.32);
+        }
+
+        html.time-front .moon-background-time .live-clock {
+            color: #f8fafc;
+            text-shadow:
+                0 0 12px rgba(226, 232, 240, 0.62),
+                0 0 28px rgba(148, 163, 184, 0.38),
+                0 4px 18px rgba(0, 0, 0, 0.62);
+        }
+
+        .moon-background-time .live-date {
+            margin-top: 10px;
+            color: rgba(203, 213, 225, 0.48);
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        body.focus-mode .moon-background-time {
+            top: 50%;
+            opacity: 1;
+        }
+
+        /* Layout shell */
+        .app-shell {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+
+        /* Glassmorphism Pill / Card */
+        .glass-pill {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 10px 35px rgba(0, 0, 0, 0.6);
+        }
+
+        /* Top Header Bar */
+        .top-header {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 16px;
+            width: max-content;
+            max-width: calc(100% - 24px);
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 0;
+            z-index: 30;
+            transform: none;
+        }
+
+        .brand-mark {
+            position: fixed;
+            left: 24px;
+            top: 22px;
+            z-index: 31;
+            pointer-events: none;
+            font-size: 14px;
+            line-height: 1;
+            font-weight: 800;
+            letter-spacing: 0.22em;
+            color: var(--text-primary);
+        }
+
+        .brand-el {
+            color: var(--accent-amber);
+        }
+
+        .study-mark {
+            position: fixed;
+            right: 24px;
+            top: 24px;
+            z-index: 31;
+            pointer-events: none;
+            font-size: 11px;
+            line-height: 1;
+            font-weight: 600;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        .top-bar {
+            pointer-events: auto;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 8px 12px;
+            padding: 7px 16px;
+            border-radius: 6px;
+            max-width: 100%;
+        }
+
+        .clock-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--accent-emerald);
+            box-shadow: 0 0 10px var(--accent-emerald);
+            animation: pulseDot 2s infinite ease-in-out;
+            flex-shrink: 0;
+        }
+
+        .live-dot.paused {
+            background-color: var(--accent-amber);
+            box-shadow: 0 0 10px var(--accent-amber);
+            animation: none;
+        }
+
+        @keyframes pulseDot {
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 0.45;
+                transform: scale(0.82);
+            }
+        }
+
+        .live-clock {
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            color: var(--text-primary);
+        }
+
+        .divider {
+            color: rgba(148, 163, 184, 0.35);
+            font-size: 12px;
+        }
+
+        .live-date {
+            font-size: 12px;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        /* Interactive Pill Buttons */
+        .pill-btn {
+            border: none;
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text-primary);
+            font-size: 11px;
+            font-weight: 600;
+            padding: 4px 11px;
+            border-radius: 4px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+        }
+
+        .pill-btn:hover {
+            background: rgba(255, 255, 255, 0.14);
+        }
+
+        .pill-btn:active {
+            transform: scale(0.95);
+        }
+
+        .theme-toggle {
+            min-width: 72px;
+            justify-content: center;
+        }
+
+        .clock-format {
+            min-width: 64px;
+            justify-content: center;
+        }
+
+        .theme-toggle-icon {
+            width: 12px;
+            height: 12px;
+            flex-shrink: 0;
+        }
+
+        .shortcut-key {
+            margin-left: 2px;
+            font-size: 9px;
+            line-height: 1;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            opacity: 0.48;
+        }
+
+        html[data-theme="dark"] .theme-icon-sun {
+            display: block;
+        }
+
+        html[data-theme="dark"] .theme-icon-moon,
+        html[data-theme="light"] .theme-icon-sun {
+            display: none;
+        }
+
+        html[data-theme="light"] .theme-icon-moon {
+            display: block;
+        }
+
+        .pill-btn.amber {
+            background: rgba(251, 191, 36, 0.14);
+            color: #fde68a;
+        }
+
+        .pill-btn.amber:hover {
+            background: rgba(251, 191, 36, 0.24);
+        }
+
+        .pill-btn.indigo {
+            background: rgba(99, 102, 241, 0.22);
+            color: #c7d2fe;
+        }
+
+        .pill-btn.indigo:hover {
+            background: rgba(99, 102, 241, 0.35);
+        }
+
+        /* Focus Mode Transitions & Floating Exit Control */
+        .top-header {
+            transition: opacity 0.35s ease;
+        }
+
+        .bottom-footer {
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+
+        body.focus-mode .top-header {
+            opacity: 0;
+            transform: none;
+            pointer-events: none;
+        }
+
+        body.focus-mode .brand-mark,
+        body.focus-mode .study-mark {
+            opacity: 0;
+            transition: opacity 0.35s ease;
+        }
+
+        body.focus-mode .top-bar {
+            pointer-events: none;
+        }
+
+        body.focus-mode .bottom-footer {
+            opacity: 0;
+            transform: translateY(18px);
+            pointer-events: none;
+        }
+
+        body.focus-mode .hud-card,
+        body.focus-mode .controls-row {
+            pointer-events: none;
+        }
+
+        .exit-focus-wrap {
+            position: fixed;
+            bottom: 16px;
+            right: 16px;
+            z-index: 35;
+            opacity: 0;
+            transform: translateY(8px);
+            pointer-events: none;
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+
+        .exit-focus-wrap .pill-btn {
+            width: 28px;
+            height: 28px;
+            min-width: 28px;
+            padding: 0;
+            justify-content: center;
+            border: none;
+            border-radius: 4px;
+            background: rgba(32, 33, 36, 0.06);
+        }
+
+        .exit-focus-wrap .exit-focus-label,
+        .exit-focus-wrap .shortcut-key {
+            display: none;
+        }
+
+        body.focus-mode .exit-focus-wrap {
+            opacity: 0.72;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+
+        body.focus-mode .exit-focus-wrap:hover {
+            opacity: 1;
+        }
+
+        /* Minimal borderless overlay shown only in Focus Mode */
+        .focus-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 25;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 24px 16px 34px;
+            opacity: 0;
+            transition: opacity 0.35s ease;
+        }
+
+        body.focus-mode .focus-overlay {
+            opacity: 1;
+        }
+
+        .focus-time {
+            font-size: 13px;
+            font-weight: 500;
+            letter-spacing: 0.14em;
+            color: rgba(248, 250, 252, 0.78);
+            text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+        }
+
+        .focus-clock-block {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .focus-date {
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: rgba(148, 163, 184, 0.78);
+        }
+
+        .focus-moon-name {
+            font-size: clamp(20px, 4vw, 28px);
+            font-weight: 400;
+            letter-spacing: 0.02em;
+            color: rgba(255, 255, 255, 0.9);
+            text-shadow: 0 2px 18px rgba(0, 0, 0, 0.9);
+            text-align: center;
+        }
+
+        .star-pip {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #fcd34d;
+            box-shadow: 0 0 6px #fcd34d;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Supermoons 2026–2029 Slide-Over / Modal Drawer */
+        .drawer-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 4, 10, 0.55);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            z-index: 40;
+            pointer-events: auto;
+            opacity: 0;
+            transition: opacity 0.25s ease;
+        }
+
+        .drawer-backdrop.open {
+            opacity: 1;
+        }
+
+        .supermoon-drawer {
+            position: fixed;
+            top: 66px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-10px);
+            width: calc(100% - 24px);
+            max-width: 660px;
+            max-height: calc(100vh - 100px);
+            border-radius: 8px;
+            padding: 18px;
+            z-index: 50;
+            pointer-events: auto;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid rgba(252, 211, 77, 0.26);
+            opacity: 0;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .supermoon-drawer.open {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .drawer-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .drawer-title-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .drawer-title {
+            font-size: 13px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #fde68a;
+        }
+
+        .drawer-badge {
+            font-size: 10px;
+            padding: 2px 8px;
+            border-radius: 3px;
+            background: rgba(251, 191, 36, 0.16);
+            border: 1px solid rgba(252, 211, 77, 0.3);
+            color: #fcd34d;
+        }
+
+        .drawer-subtitle {
+            font-size: 11.5px;
+            color: var(--text-muted);
+            margin-top: 4px;
+            line-height: 1.4;
+        }
+
+        .close-btn {
+            background: rgba(255, 255, 255, 0.06);
+            border: none;
+            color: var(--text-secondary);
+            width: 30px;
+            height: 30px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            color: #fff;
+        }
+
+        /* Year Filter Tabs */
+        .year-tabs {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin: 12px 0;
+            overflow-x: auto;
+            padding-bottom: 2px;
+        }
+
+        .year-tab {
+            padding: 5px 12px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            border: none;
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-secondary);
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.2s ease;
+        }
+
+        .year-tab:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .year-tab.active {
+            background: rgba(251, 191, 36, 0.22);
+            border-color: rgba(252, 211, 77, 0.45);
+            color: #fde68a;
+        }
+
+        /* Scrollable Event List */
+        .event-list {
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding-right: 4px;
+            max-height: 340px;
+        }
+
+        .event-list::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        .event-list::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 9999px;
+        }
+
+        .event-list::-webkit-scrollbar-thumb {
+            background: rgba(251, 191, 36, 0.32);
+            border-radius: 9999px;
+        }
+
+        .event-card {
+            width: 100%;
+            text-align: left;
+            padding: 11px 13px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.035);
+            border: none;
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+        }
+
+        .event-card:hover {
+            background: rgba(251, 191, 36, 0.11);
+            border-color: rgba(252, 211, 77, 0.38);
+        }
+
+        .event-card:active {
+            transform: scale(0.99);
+        }
+
+        .event-top {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .event-date-title {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12.5px;
+        }
+
+        .event-date {
+            font-weight: 700;
+            color: #fde68a;
+        }
+
+        .event-name {
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .event-meta {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .event-dist {
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        .tag-pill {
+            font-size: 10px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 3px;
+            border: 1px solid transparent;
+        }
+
+        .tag-closest {
+            background: rgba(251, 191, 36, 0.22);
+            border-color: rgba(252, 211, 77, 0.45);
+            color: #fef08a;
+        }
+
+        .tag-eclipse {
+            background: rgba(244, 63, 94, 0.2);
+            border-color: rgba(251, 113, 133, 0.4);
+            color: #fecdd3;
+        }
+
+        .tag-cutoff {
+            background: rgba(148, 163, 184, 0.16);
+            border-color: rgba(148, 163, 184, 0.3);
+            color: #cbd5e1;
+        }
+
+        .tag-standard {
+            background: rgba(99, 102, 241, 0.2);
+            border-color: rgba(129, 140, 248, 0.35);
+            color: #c7d2fe;
+        }
+
+        .tag-full {
+            background: rgba(251, 191, 36, 0.18);
+            border-color: rgba(252, 211, 77, 0.38);
+            color: #fde68a;
+        }
+
+        .tag-new {
+            background: rgba(129, 140, 248, 0.16);
+            border-color: rgba(165, 180, 252, 0.32);
+            color: #ddd6fe;
+        }
+
+        .tag-perigee {
+            background: rgba(45, 212, 191, 0.16);
+            border-color: rgba(94, 234, 212, 0.34);
+            color: #99f6e4;
+        }
+
+        .tag-apogee {
+            background: rgba(96, 165, 250, 0.16);
+            border-color: rgba(147, 197, 253, 0.34);
+            color: #bfdbfe;
+        }
+
+        .ephemeris-badge {
+            display: inline-flex;
+            align-items: center;
+            min-height: 19px;
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            padding: 3px 8px;
+            border-radius: 3px;
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            background: rgba(148, 163, 184, 0.12);
+            color: #cbd5e1;
+        }
+
+        .ephemeris-badge.kind-eclipse {
+            color: #fecdd3;
+            background: rgba(244, 63, 94, 0.18);
+            border-color: rgba(251, 113, 133, 0.38);
+        }
+
+        .ephemeris-badge.kind-supermoon,
+        .ephemeris-badge.kind-full {
+            color: #fef08a;
+            background: rgba(251, 191, 36, 0.18);
+            border-color: rgba(252, 211, 77, 0.40);
+        }
+
+        .ephemeris-badge.kind-perigee {
+            color: #99f6e4;
+            background: rgba(45, 212, 191, 0.16);
+            border-color: rgba(94, 234, 212, 0.34);
+        }
+
+        .ephemeris-badge.kind-apogee {
+            color: #bfdbfe;
+            background: rgba(96, 165, 250, 0.16);
+            border-color: rgba(147, 197, 253, 0.34);
+        }
+
+        .ephemeris-badge.kind-new {
+            color: #ddd6fe;
+            background: rgba(129, 140, 248, 0.16);
+            border-color: rgba(165, 180, 252, 0.32);
+        }
+
+        .event-wib-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 4px;
+            margin-top: 5px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .event-wib-row strong {
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .spin-cta {
+            color: #fcd34d;
+            font-weight: 600;
+        }
+
+        .event-note {
+            margin-top: 4px;
+            font-size: 11px;
+            color: rgba(203, 213, 225, 0.82);
+            line-height: 1.4;
+        }
+
+        .drawer-footer {
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 10.5px;
+            color: var(--text-muted);
+        }
+
+        /* Center Interactive Drag Stage */
+        .stage-area {
+            flex: 1;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: auto;
+            cursor: grab;
+            touch-action: none;
+        }
+
+        .stage-area:focus,
+        .stage-area:focus-visible {
+            outline: none;
+        }
+
+        .stage-area:active {
+            cursor: grabbing;
+        }
+
+        /* Bottom Telemetry HUD */
+        .bottom-footer {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 0 12px 72px;
+            z-index: 25;
+        }
+
+        .hud-card {
+            pointer-events: auto;
+            width: 100%;
+            max-width: 540px;
+            border-radius: 6px;
+            padding: 14px 20px;
+            text-align: center;
+        }
+
+        .hud-top-meta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+
+        .rel-badge {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            padding: 3px 10px;
+            border-radius: 3px;
+            background: rgba(52, 211, 153, 0.16);
+            border: 1px solid rgba(52, 211, 153, 0.32);
+            color: #6ee7b7;
+        }
+
+        .rel-badge.shifted {
+            background: rgba(129, 140, 248, 0.18);
+            border-color: rgba(129, 140, 248, 0.35);
+            color: #c7d2fe;
+        }
+
+        .supermoon-badge {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            padding: 3px 8px;
+            border-radius: 3px;
+            background: rgba(251, 191, 36, 0.22);
+            border: 1px solid rgba(252, 211, 77, 0.45);
+            color: #fef08a;
+        }
+
+        .selected-date {
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .phase-heading {
+            font-size: clamp(21px, 4.5vw, 28px);
+            font-weight: 400;
+            letter-spacing: -0.01em;
+            color: #ffffff;
+            margin: 2px 0;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .metric-cell {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 0 4px;
+        }
+
+        .metric-cell+.metric-cell {
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .metric-label {
+            font-size: 9.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-muted);
+        }
+
+        .metric-value {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-top: 3px;
+        }
+
+        .metric-value.amber-highlight {
+            color: #fcd34d;
+        }
+
+        /* Spin Controls Row */
+        .controls-row {
+            pointer-events: auto;
+            margin: 0 0 10px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .nav-circle-btn {
+            width: 34px;
+            height: 34px;
+            border: none;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s, transform 0.15s;
+        }
+
+        .nav-circle-btn:hover {
+            background: rgba(255, 255, 255, 0.14);
+            color: #fff;
+        }
+
+        .nav-circle-btn:active {
+            transform: scale(0.9);
+        }
+
+        .gesture-hint {
+            font-size: 10.5px;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: rgba(148, 163, 184, 0.85);
+        }
+
+        @media (max-width: 480px) {
+            .top-bar {
+                padding: 6px 12px;
+                gap: 6px 8px;
+            }
+
+            .live-date {
+                font-size: 11px;
+            }
+
+            .hud-card {
+                padding: 12px 14px;
+            }
+
+            .metric-value {
+                font-size: 11.5px;
+            }
+        }
+
+        /* TIME/EL visual language — quiet, bright, and editorial */
+        :root {
+            color-scheme: light;
+            --bg-obsidian: #ffffff;
+            --bg-deep: #ffffff;
+            --glass-bg: rgba(255, 255, 255, 0.92);
+            --glass-border: #e9e9e7;
+            --text-primary: #202124;
+            --text-secondary: #55585d;
+            --text-muted: #777a80;
+            --accent-indigo: #e45c42;
+            --accent-emerald: #25834b;
+            --accent-amber: #e45c42;
+            --accent-amber-soft: rgba(228, 92, 66, 0.09);
+        }
+
+        html,
+        body {
+            background: #fff !important;
+            color: var(--text-primary);
+            font-family: "Google Sans", sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        #lunarCanvas {
+            background: transparent;
+        }
+
+        .glass-pill {
+            background: rgba(255, 255, 255, .94);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 8px 28px rgba(32, 33, 36, .07);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+        }
+
+        .top-header {
+            bottom: 16px;
+            padding: 0;
+        }
+
+        .brand-mark {
+            top: 22px;
+        }
+
+        .study-mark {
+            top: 24px;
+        }
+
+        .top-bar {
+            border-radius: 6px;
+            padding: 7px 16px;
+            gap: 8px 12px;
+        }
+
+        .live-clock {
+            color: var(--ink, #202124);
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .live-date {
+            color: #777a80;
+        }
+
+        .divider {
+            color: #c7c8c5;
+        }
+
+        .live-dot {
+            box-shadow: none;
+        }
+
+        .live-dot.paused {
+            box-shadow: none;
+        }
+
+        .pill-btn {
+            border: none;
+            background: transparent;
+            color: #55585d;
+            font-family: inherit;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 4px 11px;
+        }
+
+        .pill-btn:hover {
+            background: #f8f8f6;
+        }
+
+        .pill-btn.amber,
+        .pill-btn.indigo {
+            color: #a94331;
+            background: #fdf6f5;
+        }
+
+        .pill-btn.amber:hover,
+        .pill-btn.indigo:hover {
+            color: #8f3526;
+            background: #faeeeb;
+        }
+
+        .star-pip {
+            background: #e45c42;
+            box-shadow: none;
+        }
+
+        .exit-focus-wrap {
+            bottom: 22px;
+            right: 24px;
+        }
+
+        .focus-time {
+            color: rgba(32, 33, 36, .72);
+            text-shadow: none;
+        }
+
+        .focus-date {
+            color: rgba(85, 88, 93, .72);
+            text-shadow: none;
+        }
+
+        .focus-moon-name {
+            color: #202124;
+            text-shadow: none;
+        }
+
+        .supermoon-drawer {
+            top: 76px;
+            border: 1px solid #e9e9e7;
+            border-radius: 8px;
+            box-shadow: 0 18px 55px rgba(32, 33, 36, .14);
+            color: #202124;
+        }
+
+        .drawer-backdrop {
+            background: rgba(32, 33, 36, .18);
+            backdrop-filter: blur(3px);
+        }
+
+        .drawer-header,
+        .drawer-footer {
+            border-color: #e9e9e7;
+        }
+
+        .drawer-title {
+            color: #202124;
+            letter-spacing: .12em;
+        }
+
+        .drawer-badge,
+        .year-tab.active,
+        .kind-tab.active {
+            color: #a94331;
+            background: #fdf6f5;
+            border: none;
+        }
+
+        .drawer-subtitle,
+        .drawer-footer,
+        .event-wib-row {
+            color: #777a80;
+        }
+
+        .close-btn {
+            color: #55585d;
+            background: #fff;
+            border: none;
+        }
+
+        .close-btn:hover {
+            color: #202124;
+            background: #f8f8f6;
+        }
+
+        .year-tab,
+        .kind-tab {
+            color: #55585d;
+            background: #fff;
+            border: none;
+        }
+
+        .year-tab:hover,
+        .kind-tab:hover {
+            background: #f8f8f6;
+        }
+
+        .event-list::-webkit-scrollbar-track {
+            background: #f3f3f1;
+        }
+
+        .event-list::-webkit-scrollbar-thumb {
+            background: #d7d8d4;
+        }
+
+        .event-card {
+            color: #202124;
+            background: #fff;
+            border: none;
+            border-radius: 6px;
+        }
+
+        .event-card:hover {
+            background: #fdf6f5;
+            border-color: #e9b6aa;
+        }
+
+        .event-date {
+            color: #a94331;
+        }
+
+        .event-name {
+            color: #202124;
+        }
+
+        .event-dist,
+        .event-wib-row strong,
+        .event-note {
+            color: #777a80;
+        }
+
+        .tag-closest,
+        .tag-standard,
+        .tag-cutoff,
+        .tag-eclipse,
+        .tag-full,
+        .tag-new,
+        .tag-perigee,
+        .tag-apogee {
+            color: #55585d;
+            background: #f5f5f3;
+            border-color: #e5e5e2;
+        }
+
+        .tag-closest {
+            color: #a94331;
+            background: #fdf6f5;
+            border-color: #f1d0c9;
+        }
+
+        .tag-full {
+            color: #7c4a03;
+            background: #fdf6df;
+            border-color: #efdca1;
+        }
+
+        .tag-new {
+            color: #4c1d95;
+            background: #f2efff;
+            border-color: #ddd6fe;
+        }
+
+        .tag-perigee {
+            color: #176e63;
+            background: #edfafa;
+            border-color: #bee4df;
+        }
+
+        .tag-apogee {
+            color: #275ea8;
+            background: #eef5ff;
+            border-color: #cbdaf1;
+        }
+
+        .ephemeris-badge {
+            color: #55585d;
+            background: #f5f5f3;
+            border-color: #e5e5e2;
+        }
+
+        .ephemeris-badge.kind-eclipse {
+            color: #9f1239;
+            background: #fff1f2;
+            border-color: #fecdd3;
+        }
+
+        .ephemeris-badge.kind-supermoon,
+        .ephemeris-badge.kind-full {
+            color: #7c4a03;
+            background: #fdf6df;
+            border-color: #efdca1;
+        }
+
+        .ephemeris-badge.kind-perigee {
+            color: #176e63;
+            background: #edfafa;
+            border-color: #bee4df;
+        }
+
+        .ephemeris-badge.kind-apogee {
+            color: #275ea8;
+            background: #eef5ff;
+            border-color: #cbdaf1;
+        }
+
+        .ephemeris-badge.kind-new {
+            color: #4c1d95;
+            background: #f2efff;
+            border-color: #ddd6fe;
+        }
+
+        .spin-cta {
+            color: #a94331;
+        }
+
+        .hud-card {
+            border-radius: 0;
+            padding: 14px 20px 12px;
+            background: rgba(255, 255, 255, .94);
+            border: 1px solid #e9e9e7;
+            box-shadow: 0 8px 28px rgba(32, 33, 36, .07);
+            color: #202124;
+        }
+
+        .rel-badge {
+            color: #25834b;
+            background: #f1f8f3;
+            border-color: #d5eadb;
+        }
+
+        .rel-badge.shifted {
+            color: #55585d;
+            background: #f5f5f3;
+            border-color: #e5e5e2;
+        }
+
+        .supermoon-badge {
+            color: #a94331;
+            background: #fdf6f5;
+            border-color: #f1d0c9;
+        }
+
+        .selected-date {
+            color: #777a80;
+        }
+
+        .phase-heading {
+            color: #202124;
+            font-weight: 500;
+            letter-spacing: -.045em;
+        }
+
+        .metrics-grid {
+            border-color: #e9e9e7;
+            gap: 0;
+        }
+
+        .metric-cell+.metric-cell {
+            border-color: #e9e9e7;
+        }
+
+        .metric-label {
+            color: #777a80;
+            letter-spacing: .12em;
+        }
+
+        .metric-value {
+            color: #202124;
+            font-weight: 500;
+        }
+
+        .metric-value.amber-highlight {
+            color: #a94331;
+        }
+
+        .nav-circle-btn {
+            color: #777a80;
+        }
+
+        .nav-circle-btn:hover {
+            color: #202124;
+            background: #f8f8f6;
+        }
+
+        .gesture-hint {
+            color: #777a80;
+        }
+
+        @media (max-width: 600px) {
+            .top-header {
+                bottom: 10px;
+                padding: 0;
+            }
+
+            .brand-mark {
+                top: 14px;
+                left: 12px;
+                font-size: 12px;
+            }
+
+            .study-mark {
+                top: 16px;
+                right: 12px;
+                font-size: 9px;
+            }
+
+            .top-bar {
+                border-radius: 6px;
+            }
+
+            .exit-focus-wrap {
+                bottom: 12px;
+                right: 12px;
+            }
+
+            .supermoon-drawer {
+                top: 12px;
+                max-height: calc(100vh - 24px);
+            }
+
+            .bottom-footer {
+                position: relative;
+                top: 20px;
+                padding: 0 10px 118px;
+            }
+
+            .moon-background-time {
+                top: calc(50% - 90px);
+            }
+
+            .hud-card {
+                padding: 12px 12px 10px;
+            }
+        }
+
+        /* Night / dark theme */
+        html[data-theme="dark"] {
+            color-scheme: dark;
+            --bg-obsidian: #05070d;
+            --bg-deep: #090d1a;
+            --glass-bg: rgba(13, 18, 33, 0.72);
+            --glass-border: rgba(255, 255, 255, 0.11);
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --accent-indigo: #818cf8;
+            --accent-emerald: #34d399;
+            --accent-amber: #fcd34d;
+            --accent-amber-soft: rgba(251, 191, 36, 0.16);
+        }
+
+        html[data-theme="dark"],
+        html[data-theme="dark"] body {
+            background: radial-gradient(ellipse at 50% 42%, #0d1428 0%, #05070d 72%, #020307 100%) !important;
+            color: var(--text-primary);
+            font-family: "Google Sans", sans-serif;
+        }
+
+        html[data-theme="dark"] #lunarCanvas {
+            background: transparent;
+        }
+
+        html[data-theme="dark"] .glass-pill {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 10px 35px rgba(0, 0, 0, 0.6);
+        }
+
+        html[data-theme="dark"] .top-header {
+            bottom: 16px;
+            padding: 0;
+        }
+
+        html[data-theme="dark"] .brand-mark {
+            top: 22px;
+        }
+
+        html[data-theme="dark"] .study-mark {
+            top: 24px;
+        }
+
+        html[data-theme="dark"] .top-bar {
+            padding: 7px 16px;
+            gap: 8px 12px;
+        }
+
+        html[data-theme="dark"] .live-clock {
+            color: var(--text-primary);
+        }
+
+        html[data-theme="dark"] .live-date {
+            color: var(--text-muted);
+        }
+
+        html[data-theme="dark"] .divider {
+            color: rgba(148, 163, 184, 0.35);
+        }
+
+        html[data-theme="dark"] .live-dot {
+            box-shadow: 0 0 10px var(--accent-emerald);
+        }
+
+        html[data-theme="dark"] .live-dot.paused {
+            box-shadow: 0 0 10px var(--accent-amber);
+        }
+
+        html[data-theme="dark"] .pill-btn {
+            border: none;
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text-primary);
+        }
+
+        html[data-theme="dark"] .pill-btn:hover {
+            background: rgba(255, 255, 255, 0.14);
+        }
+
+        html[data-theme="dark"] .pill-btn.amber {
+            background: rgba(251, 191, 36, 0.14);
+            color: #fde68a;
+        }
+
+        html[data-theme="dark"] .pill-btn.amber:hover {
+            background: rgba(251, 191, 36, 0.24);
+            color: #fde68a;
+        }
+
+        html[data-theme="dark"] .pill-btn.indigo {
+            background: rgba(99, 102, 241, 0.22);
+            color: #c7d2fe;
+        }
+
+        html[data-theme="dark"] .pill-btn.indigo:hover {
+            background: rgba(99, 102, 241, 0.35);
+            color: #c7d2fe;
+        }
+
+        html[data-theme="dark"] .star-pip {
+            background: #fcd34d;
+            box-shadow: 0 0 6px #fcd34d;
+        }
+
+        html[data-theme="dark"] .exit-focus-wrap {
+            bottom: 16px;
+            right: 16px;
+        }
+
+        html[data-theme="dark"] .exit-focus-wrap .pill-btn {
+            background: rgba(13, 18, 33, 0.72);
+        }
+
+        html[data-theme="dark"] .focus-time {
+            color: rgba(248, 250, 252, 0.78);
+            text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+        }
+
+        html[data-theme="dark"] .focus-date {
+            color: rgba(148, 163, 184, 0.78);
+        }
+
+        html[data-theme="dark"] .focus-moon-name {
+            color: rgba(255, 255, 255, 0.9);
+            text-shadow: 0 2px 18px rgba(0, 0, 0, 0.9);
+        }
+
+        html[data-theme="dark"] .drawer-backdrop {
+            background: rgba(2, 4, 10, 0.55);
+        }
+
+        html[data-theme="dark"] .supermoon-drawer {
+            top: 66px;
+            border: 1px solid rgba(252, 211, 77, 0.26);
+            box-shadow: 0 10px 35px rgba(0, 0, 0, 0.6);
+            color: var(--text-primary);
+        }
+
+        html[data-theme="dark"] .drawer-header,
+        html[data-theme="dark"] .drawer-footer {
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        html[data-theme="dark"] .drawer-title {
+            color: #fde68a;
+        }
+
+        html[data-theme="dark"] .drawer-badge,
+        html[data-theme="dark"] .year-tab.active,
+        html[data-theme="dark"] .kind-tab.active {
+            color: #fcd34d;
+            background: rgba(251, 191, 36, 0.22);
+            border: none;
+        }
+
+        html[data-theme="dark"] .drawer-subtitle,
+        html[data-theme="dark"] .drawer-footer,
+        html[data-theme="dark"] .event-wib-row {
+            color: var(--text-muted);
+        }
+
+        html[data-theme="dark"] .close-btn {
+            color: var(--text-secondary);
+            background: rgba(255, 255, 255, 0.06);
+            border: none;
+        }
+
+        html[data-theme="dark"] .close-btn:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        html[data-theme="dark"] .year-tab,
+        html[data-theme="dark"] .kind-tab {
+            color: var(--text-secondary);
+            background: rgba(255, 255, 255, 0.04);
+            border: none;
+        }
+
+        html[data-theme="dark"] .year-tab:hover,
+        html[data-theme="dark"] .kind-tab:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        html[data-theme="dark"] .event-list::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        html[data-theme="dark"] .event-list::-webkit-scrollbar-thumb {
+            background: rgba(251, 191, 36, 0.32);
+        }
+
+        html[data-theme="dark"] .event-card {
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.035);
+            border: none;
+        }
+
+        html[data-theme="dark"] .event-card:hover {
+            color: var(--text-primary);
+            background: rgba(251, 191, 36, 0.11);
+            border-color: rgba(252, 211, 77, 0.38);
+        }
+
+        html[data-theme="dark"] .event-date {
+            color: #fde68a;
+        }
+
+        html[data-theme="dark"] .event-name {
+            color: #fff;
+        }
+
+        html[data-theme="dark"] .event-dist,
+        html[data-theme="dark"] .event-wib-row strong,
+        html[data-theme="dark"] .event-note {
+            color: var(--text-secondary);
+        }
+
+        html[data-theme="dark"] .tag-closest {
+            color: #fef08a;
+            background: rgba(251, 191, 36, 0.22);
+            border-color: rgba(252, 211, 77, 0.45);
+        }
+
+        html[data-theme="dark"] .tag-eclipse {
+            color: #fecdd3;
+            background: rgba(244, 63, 94, 0.2);
+            border-color: rgba(251, 113, 133, 0.4);
+        }
+
+        html[data-theme="dark"] .tag-full {
+            color: #fde68a;
+            background: rgba(251, 191, 36, 0.18);
+            border-color: rgba(252, 211, 77, 0.38);
+        }
+
+        html[data-theme="dark"] .tag-new {
+            color: #ddd6fe;
+            background: rgba(129, 140, 248, 0.16);
+            border-color: rgba(165, 180, 252, 0.32);
+        }
+
+        html[data-theme="dark"] .tag-perigee {
+            color: #99f6e4;
+            background: rgba(45, 212, 191, 0.16);
+            border-color: rgba(94, 234, 212, 0.34);
+        }
+
+        html[data-theme="dark"] .tag-apogee {
+            color: #bfdbfe;
+            background: rgba(96, 165, 250, 0.16);
+            border-color: rgba(147, 197, 253, 0.34);
+        }
+
+        html[data-theme="dark"] .tag-cutoff {
+            color: #cbd5e1;
+            background: rgba(148, 163, 184, 0.16);
+            border-color: rgba(148, 163, 184, 0.3);
+        }
+
+        html[data-theme="dark"] .tag-standard {
+            color: #c7d2fe;
+            background: rgba(99, 102, 241, 0.2);
+            border-color: rgba(129, 140, 248, 0.35);
+        }
+
+        html[data-theme="dark"] .spin-cta {
+            color: #fcd34d;
+        }
+
+        html[data-theme="dark"] .hud-card {
+            padding: 14px 20px;
+            border-radius: 6px;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 10px 35px rgba(0, 0, 0, 0.6);
+            color: var(--text-primary);
+        }
+
+        html[data-theme="dark"] .rel-badge {
+            color: #6ee7b7;
+            background: rgba(52, 211, 153, 0.16);
+            border-color: rgba(52, 211, 153, 0.32);
+        }
+
+        html[data-theme="dark"] .rel-badge.shifted {
+            color: #c7d2fe;
+            background: rgba(129, 140, 248, 0.18);
+            border-color: rgba(129, 140, 248, 0.35);
+        }
+
+        html[data-theme="dark"] .supermoon-badge {
+            color: #fef08a;
+            background: rgba(251, 191, 36, 0.22);
+            border-color: rgba(252, 211, 77, 0.45);
+        }
+
+        html[data-theme="dark"] .ephemeris-badge {
+            color: #cbd5e1;
+            background: rgba(148, 163, 184, 0.12);
+            border-color: rgba(148, 163, 184, 0.28);
+        }
+
+        html[data-theme="dark"] .ephemeris-badge.kind-eclipse {
+            color: #fecdd3;
+            background: rgba(244, 63, 94, 0.18);
+            border-color: rgba(251, 113, 133, 0.38);
+        }
+
+        html[data-theme="dark"] .ephemeris-badge.kind-supermoon,
+        html[data-theme="dark"] .ephemeris-badge.kind-full {
+            color: #fef08a;
+            background: rgba(251, 191, 36, 0.18);
+            border-color: rgba(252, 211, 77, 0.40);
+        }
+
+        html[data-theme="dark"] .ephemeris-badge.kind-perigee {
+            color: #99f6e4;
+            background: rgba(45, 212, 191, 0.16);
+            border-color: rgba(94, 234, 212, 0.34);
+        }
+
+        html[data-theme="dark"] .ephemeris-badge.kind-apogee {
+            color: #bfdbfe;
+            background: rgba(96, 165, 250, 0.16);
+            border-color: rgba(147, 197, 253, 0.34);
+        }
+
+        html[data-theme="dark"] .ephemeris-badge.kind-new {
+            color: #ddd6fe;
+            background: rgba(129, 140, 248, 0.16);
+            border-color: rgba(165, 180, 252, 0.32);
+        }
+
+        html[data-theme="dark"] .selected-date {
+            color: var(--text-secondary);
+        }
+
+        html[data-theme="dark"] .phase-heading {
+            color: #fff;
+            font-weight: 400;
+        }
+
+        html[data-theme="dark"] .metrics-grid {
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        html[data-theme="dark"] .metric-cell+.metric-cell {
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        html[data-theme="dark"] .metric-label {
+            color: var(--text-muted);
+        }
+
+        html[data-theme="dark"] .metric-value {
+            color: var(--text-primary);
+        }
+
+        html[data-theme="dark"] .metric-value.amber-highlight {
+            color: #fcd34d;
+        }
+
+        html[data-theme="dark"] .nav-circle-btn {
+            color: var(--text-secondary);
+        }
+
+        html[data-theme="dark"] .nav-circle-btn:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.14);
+        }
+
+        html[data-theme="dark"] .gesture-hint {
+            color: var(--text-muted);
+        }
+
+        @media (max-width: 600px) {
+            html[data-theme="dark"] .top-header {
+                bottom: 10px;
+                padding: 0;
+            }
+
+            html[data-theme="dark"] .brand-mark {
+                top: 14px;
+                left: 12px;
+                font-size: 12px;
+            }
+
+            html[data-theme="dark"] .study-mark {
+                top: 16px;
+                right: 12px;
+                font-size: 9px;
+            }
+
+            html[data-theme="dark"] .top-bar {
+                border-radius: 6px;
+            }
+
+            html[data-theme="dark"] .exit-focus-wrap {
+                bottom: 12px;
+                right: 12px;
+            }
+
+            html[data-theme="dark"] .supermoon-drawer {
+                top: 12px;
+                max-height: calc(100vh - 24px);
+            }
+
+            html[data-theme="dark"] .bottom-footer {
+                position: relative;
+                top: 20px;
+                padding: 0 10px 118px;
+            }
+
+            html[data-theme="dark"] .hud-card {
+                padding: 12px 12px 10px;
+            }
+        }
+
+        html[data-theme="light"] .moon-background-time .live-clock {
+            color: rgba(32, 33, 36, 0.28);
+            text-shadow:
+                0 0 10px rgba(255, 255, 255, 0.52),
+                0 2px 10px rgba(32, 33, 36, 0.12);
+        }
+
+        html[data-theme="light"].time-front .moon-background-time {
+            background: rgba(255, 255, 255, 0.62);
+            border-color: rgba(32, 33, 36, 0.12);
+        }
+
+        html[data-theme="light"].time-front .moon-background-time .live-clock {
+            color: #202124;
+            text-shadow:
+                0 0 10px rgba(255, 255, 255, 0.92),
+                0 0 24px rgba(85, 88, 93, 0.24);
+        }
+
+        html[data-theme="light"] .moon-background-time .live-date {
+            color: rgba(85, 88, 93, 0.48);
+        }
+
+        html[data-theme="dark"] .moon-background-time .live-clock {
+            color: rgba(203, 213, 225, 0.28);
+        }
+
+        html[data-theme="dark"] .moon-background-time .live-date {
+            color: rgba(203, 213, 225, 0.48);
+        }
+
+        html[data-theme="dark"].time-front .moon-background-time .live-clock {
+            color: #f8fafc;
+        }
+
+        html[data-theme="dark"].time-front .moon-background-time .live-date {
+            color: #e2e8f0;
+        }
+
+        /* Flat, borderless HUD and control dock */
+        html[data-theme="light"] .hud-card.glass-pill,
+        html[data-theme="dark"] .hud-card.glass-pill,
+        html[data-theme="light"] .top-bar.glass-pill,
+        html[data-theme="dark"] .top-bar.glass-pill {
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
+
+        @media (max-width: 600px) {
+
+            html[data-theme="light"] .top-header,
+            html[data-theme="dark"] .top-header {
+                width: calc(100% - 24px);
+                max-width: 420px;
+                bottom: 10px;
+            }
+
+            html[data-theme="light"] .top-bar,
+            html[data-theme="dark"] .top-bar {
+                width: 100%;
+                max-width: 100%;
+                display: grid;
+                grid-template-columns: repeat(10, minmax(0, 1fr));
+                gap: 6px;
+                padding: 6px;
+            }
+
+            html[data-theme="light"] .top-bar .pill-btn,
+            html[data-theme="dark"] .top-bar .pill-btn {
+                width: 100%;
+                min-width: 0;
+                height: 30px;
+                justify-content: center;
+                gap: 5px;
+                padding: 4px 6px;
+                white-space: nowrap;
+                font-size: 10px;
+            }
+
+            #toggle-catalog-btn {
+                grid-column: span 5;
+            }
+
+            #focus-mode-btn {
+                grid-column: span 2;
+            }
+
+            #theme-toggle-btn {
+                grid-column: span 3;
+            }
+
+            #time-layer-btn {
+                grid-column: span 5;
+            }
+
+            #clock-format-btn {
+                grid-column: span 4;
+            }
+
+            #reset-now-btn {
+                grid-column: span 1;
+            }
+
+            html[data-theme="light"] .top-bar:has(#reset-now-btn.hidden) #time-layer-btn,
+            html[data-theme="dark"] .top-bar:has(#reset-now-btn.hidden) #time-layer-btn {
+                grid-column: span 7;
+            }
+
+            html[data-theme="light"] .top-bar:has(#reset-now-btn.hidden) #clock-format-btn,
+            html[data-theme="dark"] .top-bar:has(#reset-now-btn.hidden) #clock-format-btn {
+                grid-column: span 3;
+            }
+
+            .top-bar .shortcut-key,
+            .top-bar .theme-toggle .shortcut-key,
+            .top-bar #time-layer-btn .shortcut-key,
+            .top-bar #clock-format-btn .shortcut-key {
+                display: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Full-screen Deep Space & Orbital Moon Canvas -->
+    <canvas id="lunarCanvas" aria-hidden="true"></canvas>
+
+    <!-- Live time shown as a background layer behind the lunar canvas -->
+    <div id="moon-background-time" class="moon-background-time" aria-hidden="true">
+        <div id="live-clock" class="live-clock mono">--:--:--</div>
+        <div id="live-date-top" class="live-date">Initializing...</div>
+    </div>
+
+    <!-- Supermoon Drawer Backdrop (only active when drawer is open) -->
+    <div id="drawer-backdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+
+    <!-- Collapsible Lunar Ephemeris Catalog Modal/Drawer -->
+    <aside id="supermoon-drawer" class="supermoon-drawer glass-pill hidden" role="dialog" aria-modal="true"
+        aria-hidden="true" aria-label="Lunar Ephemeris 2026 to 2030">
+        <div class="drawer-header">
+            <div>
+                <div class="drawer-title-row">
+                    <span class="drawer-title">Lunar Ephemeris</span>
+                    <span class="drawer-badge mono">2026 – 2030</span>
+                </div>
+                <p class="drawer-subtitle">
+                    Tap any phase, apsis, eclipse, or supermoon to spin directly to its exact timestamp.
+                </p>
+            </div>
+            <button id="close-catalog-btn" class="close-btn" aria-label="Close catalog">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Year Filter Tabs -->
+        <div id="year-filter-tabs" class="year-tabs" role="tablist" aria-label="Filter supermoon catalog by year">
+            <button type="button" role="tab" aria-selected="true" aria-controls="supermoon-list" data-year="ALL"
+                class="year-tab active">All (2026–2030)</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="supermoon-list" data-year="2026"
+                class="year-tab">2026</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="supermoon-list" data-year="2027"
+                class="year-tab">2027</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="supermoon-list" data-year="2028"
+                class="year-tab">2028</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="supermoon-list" data-year="2029"
+                class="year-tab">2029</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="supermoon-list" data-year="2030"
+                class="year-tab">2030</button>
+        </div>
+
+        <div id="kind-filter-tabs" class="year-tabs" role="tablist" aria-label="Filter lunar ephemeris event type">
+            <button type="button" role="tab" aria-selected="true" aria-controls="supermoon-list" data-kind="ALL"
+                class="year-tab kind-tab active">All Events</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="supermoon-list" data-kind="SUPERMOON"
+                class="year-tab kind-tab">Supermoons</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="supermoon-list" data-kind="PHASE"
+                class="year-tab kind-tab">New / Full</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="supermoon-list" data-kind="APSIS"
+                class="year-tab kind-tab">Apogee / Perigee</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="supermoon-list" data-kind="ECLIPSE"
+                class="year-tab kind-tab">Lunar Eclipses</button>
+        </div>
+
+        <!-- Event List -->
+        <div id="supermoon-list" class="event-list" role="tabpanel" aria-live="polite"></div>
+
+        <div class="drawer-footer">
+            <span>Sources: SunCalc, AstroPixels, In-the-Sky &amp; NASA GSFC lunar eclipse tables</span>
+            <span class="mono" style="color: var(--text-muted);">WIB = UTC+7</span>
+        </div>
+    </aside>
+
+    <!-- Main UI Overlay Shell -->
+    <div class="app-shell">
+        <!-- Top Bar: Live Clock, WIB/UTC Offset, Supermoon Trigger & Return to Now -->
+        <header class="top-header">
+            <div class="brand-mark" aria-label="MOON/EL">MOON/<span class="brand-el">EL</span></div>
+            <div class="study-mark" aria-label="A Study of Moon">A Study of Moon</div>
+            <div class="top-bar glass-pill">
+                <button type="button" id="toggle-catalog-btn" class="pill-btn amber" title="Open Supermoon Catalog (S)">
+                    <span class="star-pip"></span>
+                    <span>Lunar Ephemeris</span>
+                    <span class="shortcut-key" aria-hidden="true">S</span>
+                </button>
+
+                <button type="button" id="focus-mode-btn" class="pill-btn" title="Focus only on the moon (F)">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+                        <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+                        <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+                        <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+                    </svg>
+                    <span>Focus</span>
+                    <span class="shortcut-key" aria-hidden="true">F</span>
+                </button>
+
+                <button type="button" id="theme-toggle-btn" class="pill-btn theme-toggle" role="switch"
+                    aria-checked="false" aria-label="Switch to dark mode" title="Switch to dark mode">
+                    <svg class="theme-toggle-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                    <svg class="theme-toggle-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path d="M12 2v2"></path>
+                        <path d="M12 20v2"></path>
+                        <path d="m4.93 4.93 1.42 1.42"></path>
+                        <path d="m17.66 17.66 1.41 1.41"></path>
+                        <path d="M2 12h2"></path>
+                        <path d="M20 12h2"></path>
+                        <path d="m6.35 17.66-1.42 1.41"></path>
+                        <path d="m19.07 4.93-1.41 1.42"></path>
+                    </svg>
+                    <span id="theme-toggle-label">Dark</span>
+                    <span class="shortcut-key" aria-hidden="true">D</span>
+                </button>
+
+                <button type="button" id="time-layer-btn" class="pill-btn" role="switch" aria-checked="false"
+                    aria-label="Put time in front of the Moon" title="Put time in front of the Moon (T)">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <polyline points="12 7 12 12 16 14"></polyline>
+                    </svg>
+                    <span id="time-layer-label">Time Back</span>
+                    <span class="shortcut-key" aria-hidden="true">T</span>
+                </button>
+
+                <button type="button" id="clock-format-btn" class="pill-btn clock-format" role="switch"
+                    aria-checked="false" aria-label="Switch to 12-hour clock" title="Switch to 12-hour clock (H)">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <polyline points="12 7 12 12 16 14"></polyline>
+                    </svg>
+                    <span id="clock-format-label">24H</span>
+                    <span class="shortcut-key" aria-hidden="true">H</span>
+                </button>
+
+                <button type="button" id="reset-now-btn" class="pill-btn indigo hidden" title="Return to now (R)"
+                    aria-label="Return to now (R)" aria-keyshortcuts="R">
+                    Return to Now
+                    <span class="shortcut-key" aria-hidden="true">R</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Minimal Floating Exit Focus Button -->
+        <div class="exit-focus-wrap">
+            <button type="button" id="exit-focus-btn" class="pill-btn glass-pill" aria-label="Exit Focus Mode"
+                title="Exit Focus Mode (F or Esc)">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                </svg>
+                <span class="exit-focus-label">Exit Focus</span>
+                <span class="shortcut-key" aria-hidden="true">Esc</span>
+            </button>
+        </div>
+
+        <!-- Cardless Time & Moon Name in Focus Mode -->
+        <div class="focus-overlay" aria-hidden="true">
+            <div id="focus-moon-name" class="focus-moon-name">Calculating...</div>
+        </div>
+
+        <!-- Interactive Horizontal Drag / Swipe Stage -->
+        <main id="stage-container" class="stage-area" aria-label="Interactive Lunar Orbit Carousel"></main>
+
+        <!-- Bottom Astronomical Telemetry HUD -->
+        <footer class="bottom-footer">
+            <div class="controls-row">
+                <button type="button" id="prev-day-btn" class="nav-circle-btn glass-pill" aria-label="Previous Day"
+                    title="Previous Day (Left Arrow)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </button>
+
+                <span class="gesture-hint">Drag, Scroll, or Spin</span>
+
+                <button type="button" id="next-day-btn" class="nav-circle-btn glass-pill" aria-label="Next Day"
+                    title="Next Day (Right Arrow)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="hud-card glass-pill">
+                <div class="hud-top-meta">
+                    <span id="selected-relative-badge" class="rel-badge">RIGHT NOW</span>
+                    <span id="supermoon-badge" class="supermoon-badge hidden">SUPERMOON</span>
+                    <span id="ephemeris-badge" class="ephemeris-badge hidden">EPHEMERIS</span>
+                    <span id="selected-date-label" class="selected-date">—</span>
+                </div>
+
+                <h1 id="phase-name" class="phase-heading">Calculating...</h1>
+
+                <div class="metrics-grid">
+                    <div class="metric-cell">
+                        <span class="metric-label">Illumination</span>
+                        <span id="illumination-val" class="metric-value mono">0.0%</span>
+                    </div>
+                    <div class="metric-cell">
+                        <span class="metric-label">Distance</span>
+                        <span id="distance-val" class="metric-value mono">384,400 km</span>
+                    </div>
+                    <div class="metric-cell">
+                        <span class="metric-label">Lunar Age</span>
+                        <span id="age-val" class="metric-value mono">0.0d</span>
+                    </div>
+                    <div class="metric-cell">
+                        <span class="metric-label">Cycle</span>
+                        <span id="cycle-val" class="metric-value mono">0%</span>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // =========================================================================
+            // 1. ASTRONOMICAL LUNAR ENGINE & 2026–2029 SUPERMOON CATALOG
+            // =========================================================================
+            const SYNODIC_MONTH = 29.53058867;   // Exact average synodic month in days
+            const ANOMALISTIC_MONTH = 27.55455;  // Perigee-to-perigee cycle in days
+            const MS_PER_DAY = 86400000;
+
+            // Calibrated Reference Full Moon Epoch: Dec 24, 2026 01:28 UTC (08:28 WIB)
+            const CALIBRATED_FULL_2026_MS = Date.UTC(2026, 11, 24, 1, 28, 0);
+            const REFERENCE_NEW_MOON_MS = CALIBRATED_FULL_2026_MS - (0.5 * SYNODIC_MONTH * MS_PER_DAY);
+            const REFERENCE_PERIGEE_MS = Date.UTC(2026, 11, 24, 4, 0, 0);
+
+            const LUNAR_ECLIPSES = [
+                {
+                    id: '2026-03-03-eclipse',
+                    year: '2026',
+                    dateLabel: 'Mar 3, 2026',
+                    wibLabel: 'Mar 3, 2026 (18:33 WIB)',
+                    utcIso: '2026-03-03T11:33:43Z',
+                    name: 'Total Lunar Eclipse',
+                    badge: 'Total Eclipse',
+                    distanceText: 'Greatest eclipse',
+                    tagClass: 'tag-eclipse',
+                    cutoffNote: 'NASA greatest eclipse: 11:34:52 TD, approximately 11:33:43 UTC (18:33 WIB). Visibility: East Asia, Australia, Pacific, Americas.',
+                    kind: 'eclipse',
+                    eclipseType: 'Total'
+                },
+                {
+                    id: '2026-08-28-eclipse',
+                    year: '2026',
+                    dateLabel: 'Aug 28, 2026',
+                    wibLabel: 'Aug 28, 2026 (11:12 WIB)',
+                    utcIso: '2026-08-28T04:12:55Z',
+                    name: 'Partial Lunar Eclipse',
+                    badge: 'Partial Eclipse',
+                    distanceText: 'Greatest eclipse',
+                    tagClass: 'tag-eclipse',
+                    cutoffNote: 'NASA greatest eclipse: 04:14:04 TD, approximately 04:12:55 UTC (11:12 WIB). Visibility: Eastern Pacific, Americas, Europe, Africa.',
+                    kind: 'eclipse',
+                    eclipseType: 'Partial'
+                },
+                {
+                    id: '2027-02-20-eclipse',
+                    year: '2027',
+                    dateLabel: 'Feb 20, 2027',
+                    wibLabel: 'Feb 21, 2027 (06:12 WIB)',
+                    utcIso: '2027-02-20T23:12:57Z',
+                    name: 'Penumbral Lunar Eclipse',
+                    badge: 'Penumbral Eclipse',
+                    distanceText: 'Greatest eclipse',
+                    tagClass: 'tag-eclipse',
+                    cutoffNote: 'NASA greatest eclipse: 23:14:06 TD, approximately 23:12:57 UTC (06:12 WIB). Visibility: Americas, Europe, Africa, Asia.',
+                    kind: 'eclipse',
+                    eclipseType: 'Penumbral'
+                },
+                {
+                    id: '2027-07-18-eclipse',
+                    year: '2027',
+                    dateLabel: 'Jul 18, 2027',
+                    wibLabel: 'Jul 18, 2027 (23:03 WIB)',
+                    utcIso: '2027-07-18T16:03:00Z',
+                    name: 'Penumbral Lunar Eclipse',
+                    badge: 'Penumbral Eclipse',
+                    distanceText: 'Greatest eclipse',
+                    tagClass: 'tag-eclipse',
+                    cutoffNote: 'NASA greatest eclipse: 16:04:09 TD, approximately 16:03:00 UTC (23:03 WIB). Visibility: East Africa, Asia, Australia, Pacific.',
+                    kind: 'eclipse',
+                    eclipseType: 'Penumbral'
+                },
+                {
+                    id: '2027-08-17-eclipse',
+                    year: '2027',
+                    dateLabel: 'Aug 17, 2027',
+                    wibLabel: 'Aug 17, 2027 (14:13 WIB)',
+                    utcIso: '2027-08-17T07:13:50Z',
+                    name: 'Penumbral Lunar Eclipse',
+                    badge: 'Penumbral Eclipse',
+                    distanceText: 'Greatest eclipse',
+                    tagClass: 'tag-eclipse',
+                    cutoffNote: 'NASA greatest eclipse: 07:14:59 TD, approximately 07:13:50 UTC (14:13 WIB). Visibility: Pacific, Americas.',
+                    kind: 'eclipse',
+                    eclipseType: 'Penumbral'
+                },
+                {
+                    id: '2028-01-12-eclipse',
+                    year: '2028',
+                    dateLabel: 'Jan 12, 2028',
+                    wibLabel: 'Jan 12, 2028 (11:13 WIB)',
+                    utcIso: '2028-01-12T04:13:04Z',
+                    name: 'Partial Lunar Eclipse',
+                    badge: 'Partial Eclipse',
+                    distanceText: 'Greatest eclipse',
+                    tagClass: 'tag-eclipse',
+                    cutoffNote: 'NASA greatest eclipse: 04:14:13 TD, approximately 04:13:04 UTC (11:13 WIB). Visibility: Americas, Europe, Africa.',
+                    kind: 'eclipse',
+                    eclipseType: 'Partial'
+                },
+                {
+                    id: '2028-07-06-eclipse',
+                    year: '2028',
+                    dateLabel: 'Jul 6, 2028',
+                    wibLabel: 'Jul 7, 2028 (01:19 WIB)',
+                    utcIso: '2028-07-06T18:19:48Z',
+                    name: 'Partial Lunar Eclipse',
+                    badge: 'Partial Eclipse',
+                    distanceText: 'Greatest eclipse',
+                    tagClass: 'tag-eclipse',
+                    cutoffNote: 'NASA greatest eclipse: 18:20:57 TD, approximately 18:19:48 UTC (01:19 WIB). Visibility: Europe, Africa, Asia, Australia.',
+                    kind: 'eclipse',
+                    eclipseType: 'Partial'
+                },
+                {
+                    id: '2028-12-31-eclipse',
+                    year: '2028',
+                    dateLabel: 'Dec 31, 2028',
+                    wibLabel: 'Dec 31, 2028 (23:52 WIB)',
+                    utcIso: '2028-12-31T16:52:06Z',
+                    name: 'Total Lunar Eclipse',
+                    badge: 'Total Eclipse',
+                    distanceText: 'Greatest eclipse',
+                    tagClass: 'tag-eclipse',
+                    cutoffNote: 'NASA greatest eclipse: 16:53:15 TD, approximately 16:52:06 UTC (23:52 WIB). Visibility: Europe, Africa, Asia, Australia, Pacific.',
+                    kind: 'eclipse',
+                    eclipseType: 'Total'
+                },
+                {
+                    id: '2029-06-26-eclipse',
+                    year: '2029',
+                    dateLabel: 'Jun 26, 2029',
+                    wibLabel: 'Jun 26, 2029 (10:22 WIB)',
+                    utcIso: '2029-06-26T03:22:13Z',
+                    name: 'Total Lunar Eclipse',
+                    badge: 'Total Eclipse',
+                    distanceText: 'Greatest eclipse',
+                    tagClass: 'tag-eclipse',
+                    cutoffNote: 'NASA greatest eclipse: 03:23:22 TD, approximately 03:22:13 UTC (10:22 WIB). Visibility: Americas, Europe, Africa, Middle East.',
+                    kind: 'eclipse',
+                    eclipseType: 'Total'
+                },
+                {
+                    id: '2029-12-20-eclipse',
+                    year: '2029',
+                    dateLabel: 'Dec 20, 2029',
+                    wibLabel: 'Dec 21, 2029 (05:42 WIB)',
+                    utcIso: '2029-12-20T22:42:03Z',
+                    name: 'Total Lunar Eclipse',
+                    badge: 'Total Eclipse',
+                    distanceText: 'Greatest eclipse',
+                    tagClass: 'tag-eclipse',
+                    cutoffNote: 'NASA greatest eclipse: 22:43:12 TD, approximately 22:42:03 UTC (05:42 WIB). Visibility: Americas, Europe, Africa, Asia.',
+                    kind: 'eclipse',
+                    eclipseType: 'Total'
+                },
+                {
+                    id: '2030-06-15-eclipse',
+                    year: '2030',
+                    dateLabel: 'Jun 15, 2030',
+                    wibLabel: 'Jun 16, 2030 (01:33 WIB)',
+                    utcIso: '2030-06-15T18:33:25Z',
+                    name: 'Partial Lunar Eclipse',
+                    badge: 'Partial Eclipse',
+                    distanceText: 'Greatest eclipse',
+                    tagClass: 'tag-eclipse',
+                    cutoffNote: 'NASA greatest eclipse: 18:34:34 TD, approximately 18:33:25 UTC (01:33 WIB). Visibility: Europe, Africa, Asia, Australia.',
+                    kind: 'eclipse',
+                    eclipseType: 'Partial'
+                },
+                {
+                    id: '2030-12-09-eclipse',
+                    year: '2030',
+                    dateLabel: 'Dec 9, 2030',
+                    wibLabel: 'Dec 10, 2030 (05:27 WIB)',
+                    utcIso: '2030-12-09T22:27:42Z',
+                    name: 'Penumbral Lunar Eclipse',
+                    badge: 'Penumbral Eclipse',
+                    distanceText: 'Greatest eclipse',
+                    tagClass: 'tag-eclipse',
+                    cutoffNote: 'NASA greatest eclipse: 22:28:51 TD, approximately 22:27:42 UTC (05:27 WIB). Visibility: Americas, Europe, Africa, Asia.',
+                    kind: 'eclipse',
+                    eclipseType: 'Penumbral'
+                }
+            ];
+
+            const EPHEMERIS_EVENTS = [];
+            for (let i = 0; i < LUNAR_ECLIPSES.length; i++) {
+                LUNAR_ECLIPSES[i].timestampMs = Date.parse(LUNAR_ECLIPSES[i].utcIso);
+                EPHEMERIS_EVENTS.push(LUNAR_ECLIPSES[i]);
+            }
+
+            const SUPERMOON_EVENTS = [
+                // 2026
+                {
+                    id: '2026-01-03',
+                    year: '2026',
+                    dateLabel: 'Jan 3, 2026',
+                    wibLabel: 'Jan 3, 2026 (17:03 WIB)',
+                    utcIso: '2026-01-03T10:03:00Z',
+                    name: 'Wolf Moon',
+                    badge: '2026 Supermoon',
+                    distanceKm: 362312,
+                    distanceText: '~362,312 km',
+                    tagClass: 'tag-standard',
+                    cutoffNote: 'First supermoon of 2026; shines bright in early January skies.'
+                },
+                {
+                    id: '2026-11-24',
+                    year: '2026',
+                    dateLabel: 'Nov 24, 2026',
+                    wibLabel: 'Nov 24, 2026 (21:53 WIB)',
+                    utcIso: '2026-11-24T14:53:00Z',
+                    name: 'Beaver Moon',
+                    badge: '2026 Supermoon',
+                    distanceKm: 360768,
+                    distanceText: '~360,768 km',
+                    tagClass: 'tag-standard',
+                    cutoffNote: 'Second supermoon of 2026, preceding December’s closest perigee full moon.'
+                },
+                {
+                    id: '2026-12-24',
+                    year: '2026',
+                    dateLabel: 'Dec 23/24, 2026',
+                    wibLabel: 'Night of Dec 23 → Dec 24, 08:28 WIB',
+                    utcIso: '2026-12-24T01:28:00Z',
+                    name: 'Cold Moon',
+                    badge: 'Closest of 2026',
+                    distanceKm: 356740,
+                    distanceText: '~356,740 km',
+                    tagClass: 'tag-closest',
+                    cutoffNote: 'Closest Supermoon of 2026 (~356,740 km). Exact peak occurs at 01:28 UTC on Dec 24 (08:28 WIB morning, following the overnight Dec 23/24 full moon watch).'
+                },
+
+                // 2027
+                {
+                    id: '2027-01-22',
+                    year: '2027',
+                    dateLabel: 'Jan 22, 2027',
+                    wibLabel: 'Jan 22, 2027 (19:17 WIB)',
+                    utcIso: '2027-01-22T12:17:00Z',
+                    name: 'Wolf Moon',
+                    badge: 'Closest of 2027',
+                    distanceKm: 357644,
+                    distanceText: '~357,644 km',
+                    tagClass: 'tag-closest',
+                    cutoffNote: 'Closest full moon of 2027 (~357,644 km), rising near sunset in prime evening hours across WIB.'
+                },
+                {
+                    id: '2027-02-20',
+                    year: '2027',
+                    dateLabel: 'Feb 20/21, 2027',
+                    wibLabel: 'Feb 21, 2027 (06:23 WIB)',
+                    utcIso: '2027-02-20T23:23:00Z',
+                    name: 'Snow Moon + Penumbral Eclipse',
+                    badge: 'Penumbral Eclipse',
+                    distanceKm: 363306,
+                    distanceText: '~363,306 km',
+                    tagClass: 'tag-eclipse',
+                    cutoffNote: 'Perigee Snow Moon (~363,306 km) coinciding with a Penumbral Lunar Eclipse visible in parts of the Americas, Europe, Africa & Asia.'
+                },
+
+                // 2028
+                {
+                    id: '2028-01-12',
+                    year: '2028',
+                    dateLabel: 'Jan 12, 2028',
+                    wibLabel: 'Jan 12, 2028 (11:03 WIB)',
+                    utcIso: '2028-01-12T04:03:00Z',
+                    name: 'Wolf Moon',
+                    badge: 'Cutoff-Dependent',
+                    distanceKm: 366850,
+                    distanceText: '~366,850 km',
+                    tagClass: 'tag-cutoff',
+                    cutoffNote: 'Counted as a supermoon on broader AstroPixels / Nolle distance cutoffs, excluded on stricter regional lists.'
+                },
+                {
+                    id: '2028-02-10',
+                    year: '2028',
+                    dateLabel: 'Feb 10, 2028',
+                    wibLabel: 'Feb 10, 2028 (22:04 WIB)',
+                    utcIso: '2028-02-10T15:04:00Z',
+                    name: 'Snow Moon',
+                    badge: 'Closest of 2028',
+                    distanceKm: 356721,
+                    distanceText: '~356,721 km',
+                    tagClass: 'tag-closest',
+                    cutoffNote: 'Closest supermoon of 2028 (~356,721 km) per AstroPixels & In-the-Sky; peaks late evening in WIB.'
+                },
+                {
+                    id: '2028-03-10',
+                    year: '2028',
+                    dateLabel: 'Mar 10/11, 2028',
+                    wibLabel: 'Mar 11, 2028 (06:10 WIB)',
+                    utcIso: '2028-03-10T23:10:00Z',
+                    name: 'Worm Moon',
+                    badge: '2028 Supermoon',
+                    distanceKm: 358071,
+                    distanceText: '~358,071 km',
+                    tagClass: 'tag-standard',
+                    cutoffNote: 'Close perigee full moon (~358,071 km); falls late March 10 UTC / early morning March 11 WIB.'
+                },
+                {
+                    id: '2028-04-09',
+                    year: '2028',
+                    dateLabel: 'Apr 9, 2028',
+                    wibLabel: 'Apr 9, 2028 (13:37 WIB)',
+                    utcIso: '2028-04-09T06:37:00Z',
+                    name: 'Pink Moon',
+                    badge: 'Cutoff-Dependent',
+                    distanceKm: 364820,
+                    distanceText: '~364,820 km',
+                    tagClass: 'tag-cutoff',
+                    cutoffNote: 'Included on wider supermoon listings depending on perigee distance threshold rules.'
+                },
+
+                // 2029
+                {
+                    id: '2029-01-30',
+                    year: '2029',
+                    dateLabel: 'Jan 30 / Feb 28, 2029',
+                    wibLabel: 'Jan 30, 2029 (14:21 WIB)',
+                    utcIso: '2029-01-30T07:21:00Z',
+                    name: 'Early-Year Perigee Moons',
+                    badge: 'Cutoff-Dependent',
+                    distanceKm: 364200,
+                    distanceText: '~364,200 km',
+                    tagClass: 'tag-cutoff',
+                    cutoffNote: 'Jan 30 & Feb 28, 2029 full moons are counted on expanded AstroPixels cutoffs ahead of March’s extreme supermoon.'
+                },
+                {
+                    id: '2029-03-30',
+                    year: '2029',
+                    dateLabel: 'Mar 29/30, 2029',
+                    wibLabel: 'Mar 30, 2029 (09:53 WIB)',
+                    utcIso: '2029-03-30T02:53:00Z',
+                    name: 'Worm Moon',
+                    badge: 'Closest of 2029',
+                    distanceKm: 356681,
+                    distanceText: '~356,681 km',
+                    tagClass: 'tag-closest',
+                    cutoffNote: 'Closest supermoon of 2029 (~356,681 km) — tighter perigee than 2026 or 2028! Peaks Mar 29 night Americas / Mar 30 morning WIB.'
+                },
+                {
+                    id: '2029-04-28',
+                    year: '2029',
+                    dateLabel: 'Apr 28, 2029',
+                    wibLabel: 'Apr 28, 2029 (18:30 WIB)',
+                    utcIso: '2029-04-28T11:30:00Z',
+                    name: 'Pink Moon',
+                    badge: '2029 Supermoon',
+                    distanceKm: 358382,
+                    distanceText: '~358,382 km',
+                    tagClass: 'tag-standard',
+                    cutoffNote: 'Second major close supermoon of 2029 (~358,382 km) per AstroPixels & In-the-Sky.'
+                },
+                {
+                    id: '2029-05-27',
+                    year: '2029',
+                    dateLabel: 'May 27, 2029',
+                    wibLabel: 'May 28, 2029 (02:49 WIB)',
+                    utcIso: '2029-05-27T19:49:00Z',
+                    name: 'Flower Moon',
+                    badge: 'Cutoff-Dependent',
+                    distanceKm: 364950,
+                    distanceText: '~364,950 km',
+                    tagClass: 'tag-cutoff',
+                    cutoffNote: 'Counted on broader 2029 supermoon lists depending on distance cutoff definitions.'
+                }
+            ];
+
+            for (let i = 0; i < SUPERMOON_EVENTS.length; i++) {
+                SUPERMOON_EVENTS[i].timestampMs = Date.parse(SUPERMOON_EVENTS[i].utcIso);
+                SUPERMOON_EVENTS[i].kind = 'supermoon';
+            }
+
+            function getFullMoonName(monthIndex) {
+                return [
+                    'Wolf Moon',
+                    'Snow Moon',
+                    'Worm Moon',
+                    'Pink Moon',
+                    'Flower Moon',
+                    'Strawberry Moon',
+                    'Buck Moon',
+                    'Sturgeon Moon',
+                    'Corn Moon',
+                    'Hunter Moon',
+                    'Beaver Moon',
+                    'Cold Moon'
+                ][monthIndex];
+            }
+
+            function findFullMoonNear(startMs) {
+                if (typeof SunCalc === 'undefined') return null;
+
+                let lo = startMs - MS_PER_DAY;
+                let hi = startMs + MS_PER_DAY;
+                for (let i = 0; i < 38; i++) {
+                    const third = (hi - lo) / 3;
+                    const left = lo + third;
+                    const right = hi - third;
+                    const leftFraction = SunCalc.getMoonIllumination(new Date(left)).fraction;
+                    const rightFraction = SunCalc.getMoonIllumination(new Date(right)).fraction;
+
+                    if (leftFraction < rightFraction) {
+                        lo = left;
+                    } else {
+                        hi = right;
+                    }
+                }
+                const timestampMs = (lo + hi) / 2;
+                return new Date(timestampMs);
+            }
+
+            function findPhaseExtremum(startMs, kind) {
+                if (typeof SunCalc === 'undefined') return null;
+
+                let lo = startMs - 42 * 60 * 60 * 1000;
+                let hi = startMs + 42 * 60 * 60 * 1000;
+                for (let i = 0; i < 42; i++) {
+                    const third = (hi - lo) / 3;
+                    const left = lo + third;
+                    const right = hi - third;
+                    const leftFraction = SunCalc.getMoonIllumination(new Date(left)).fraction;
+                    const rightFraction = SunCalc.getMoonIllumination(new Date(right)).fraction;
+
+                    if (kind === 'full') {
+                        if (leftFraction < rightFraction) {
+                            lo = left;
+                        } else {
+                            hi = right;
+                        }
+                    } else {
+                        if (leftFraction < rightFraction) {
+                            hi = right;
+                        } else {
+                            lo = left;
+                        }
+                    }
+                }
+                return new Date((lo + hi) / 2);
+            }
+
+            function findApsisExtremum(startMs, kind) {
+                if (typeof SunCalc === 'undefined') return null;
+
+                let lo = startMs - 36 * 60 * 60 * 1000;
+                let hi = startMs + 36 * 60 * 60 * 1000;
+                for (let i = 0; i < 42; i++) {
+                    const third = (hi - lo) / 3;
+                    const left = lo + third;
+                    const right = hi - third;
+                    const leftPosition = SunCalc.getMoonPosition(new Date(left), -6.2088, 106.8456);
+                    const rightPosition = SunCalc.getMoonPosition(new Date(right), -6.2088, 106.8456);
+                    const leftDistance = Number(leftPosition.distance);
+                    const rightDistance = Number(rightPosition.distance);
+
+                    if (kind === 'perigee') {
+                        if (leftDistance < rightDistance) {
+                            hi = right;
+                        } else {
+                            lo = left;
+                        }
+                    } else {
+                        if (leftDistance < rightDistance) {
+                            lo = left;
+                        } else {
+                            hi = right;
+                        }
+                    }
+                }
+                return new Date((lo + hi) / 2);
+            }
+
+            function roundTimestampToMinute(timestampMs) {
+                return Math.round(timestampMs / 60000) * 60000;
+            }
+
+            function formatExactEventFields(refinedDate, distanceKm, kind) {
+                const timestampMs = roundTimestampToMinute(refinedDate.getTime());
+                const refined = new Date(timestampMs);
+                const utcIso = refined.toISOString();
+                const wib = new Date(timestampMs + 7 * 60 * 60 * 1000);
+                const dateLabel = refined.toLocaleDateString('en-US', {
+                    timeZone: 'UTC',
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric'
+                });
+                const wibLabel = wib.toLocaleDateString('en-US', {
+                    timeZone: 'UTC',
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric'
+                }) + ` (${String(wib.getUTCHours()).padStart(2, '0')}:${String(wib.getUTCMinutes()).padStart(2, '0')} WIB)`;
+
+                let name = '';
+                let badge = '';
+                let tagClass = '';
+                let cutoffNote = '';
+                let distanceText = '';
+
+                if (kind === 'full') {
+                    name = `${getFullMoonName(refined.getUTCMonth())} / Full Moon`;
+                    badge = 'Full Moon';
+                    tagClass = 'tag-full';
+                    distanceText = Number.isFinite(distanceKm) ? `~${distanceKm.toLocaleString()} km` : 'Exact full phase';
+                    cutoffNote = `Exact SunCalc full-moon maximum: ${utcIso.slice(11, 16)} UTC / ${wibLabel}.`;
+                } else if (kind === 'new') {
+                    name = 'New Moon';
+                    badge = 'New Moon';
+                    tagClass = 'tag-new';
+                    distanceText = Number.isFinite(distanceKm) ? `~${distanceKm.toLocaleString()} km` : 'Exact new phase';
+                    cutoffNote = `Exact SunCalc new-moon minimum: ${utcIso.slice(11, 16)} UTC / ${wibLabel}.`;
+                } else if (kind === 'perigee') {
+                    name = 'Lunar Perigee';
+                    badge = 'Perigee';
+                    tagClass = 'tag-perigee';
+                    distanceText = `~${distanceKm.toLocaleString()} km`;
+                    cutoffNote = `Closest orbital point: ${utcIso.slice(11, 16)} UTC / ${wibLabel}.`;
+                } else if (kind === 'apogee') {
+                    name = 'Lunar Apogee / Micro-moon';
+                    badge = 'Apogee';
+                    tagClass = 'tag-apogee';
+                    distanceText = `~${distanceKm.toLocaleString()} km`;
+                    cutoffNote = `Farthest orbital point / micro-moon: ${utcIso.slice(11, 16)} UTC / ${wibLabel}.`;
+                }
+
+                return {
+                    timestampMs,
+                    utcIso,
+                    wibLabel,
+                    dateLabel,
+                    name,
+                    badge,
+                    tagClass,
+                    distanceText,
+                    cutoffNote
+                };
+            }
+
+            function generateExactPhaseAndApsisEvents() {
+                if (typeof SunCalc === 'undefined') return;
+
+                const startMs = Date.UTC(2026, 0, 1, 0, 0, 0);
+                const endMs = Date.UTC(2030, 11, 31, 23, 59, 59);
+                const stepMs = 6 * 60 * 60 * 1000;
+                const existingIds = new Set(EPHEMERIS_EVENTS.map((ev) => ev.id));
+
+                for (let sampleMs = startMs; sampleMs <= endMs; sampleMs += stepMs) {
+                    const leftIllumination = SunCalc.getMoonIllumination(new Date(sampleMs - stepMs));
+                    const currentIllumination = SunCalc.getMoonIllumination(new Date(sampleMs));
+                    const rightIllumination = SunCalc.getMoonIllumination(new Date(sampleMs + stepMs));
+
+                    let phaseKind = null;
+                    if (leftIllumination.fraction < currentIllumination.fraction &&
+                        currentIllumination.fraction > rightIllumination.fraction &&
+                        currentIllumination.fraction > 0.997) {
+                        phaseKind = 'full';
+                    } else if (leftIllumination.fraction > currentIllumination.fraction &&
+                        currentIllumination.fraction < rightIllumination.fraction &&
+                        currentIllumination.fraction < 0.003) {
+                        phaseKind = 'new';
+                    }
+
+                    if (phaseKind) {
+                        const refined = findPhaseExtremum(sampleMs, phaseKind);
+                        if (!refined) continue;
+                        const timestampMs = roundTimestampToMinute(refined.getTime());
+                        const refinedDate = new Date(timestampMs);
+                        const dateKey = `${refinedDate.getUTCFullYear()}-${String(refinedDate.getUTCMonth() + 1).padStart(2, '0')}-${String(refinedDate.getUTCDate()).padStart(2, '0')}`;
+                        const id = `${phaseKind}-${dateKey}`;
+                        if (existingIds.has(id)) continue;
+
+                        let distanceKm = null;
+                        const position = SunCalc.getMoonPosition(refinedDate, -6.2088, 106.8456);
+                        if (position && Number.isFinite(position.distance)) {
+                            distanceKm = Math.round(position.distance);
+                        }
+                        const fields = formatExactEventFields(refinedDate, distanceKm, phaseKind);
+                        EPHEMERIS_EVENTS.push({
+                            id,
+                            year: String(refinedDate.getUTCFullYear()),
+                            kind: phaseKind,
+                            distanceKm,
+                            timestampMs: fields.timestampMs,
+                            ...fields
+                        });
+                        existingIds.add(id);
+                    }
+                }
+
+                for (let sampleMs = startMs; sampleMs <= endMs; sampleMs += stepMs) {
+                    const leftPosition = SunCalc.getMoonPosition(new Date(sampleMs - stepMs), -6.2088, 106.8456);
+                    const currentPosition = SunCalc.getMoonPosition(new Date(sampleMs), -6.2088, 106.8456);
+                    const rightPosition = SunCalc.getMoonPosition(new Date(sampleMs + stepMs), -6.2088, 106.8456);
+                    const leftDistance = Number(leftPosition.distance);
+                    const currentDistance = Number(currentPosition.distance);
+                    const rightDistance = Number(rightPosition.distance);
+
+                    let apsisKind = null;
+                    if (Number.isFinite(leftDistance) && Number.isFinite(currentDistance) && Number.isFinite(rightDistance)) {
+                        if (currentDistance < leftDistance && currentDistance < rightDistance) {
+                            apsisKind = 'perigee';
+                        } else if (currentDistance > leftDistance && currentDistance > rightDistance) {
+                            apsisKind = 'apogee';
+                        }
+                    }
+
+                    if (apsisKind) {
+                        const refined = findApsisExtremum(sampleMs, apsisKind);
+                        if (!refined) continue;
+                        const timestampMs = roundTimestampToMinute(refined.getTime());
+                        const refinedDate = new Date(timestampMs);
+                        const position = SunCalc.getMoonPosition(refinedDate, -6.2088, 106.8456);
+                        if (!position || !Number.isFinite(position.distance)) continue;
+                        const distanceKm = Math.round(position.distance);
+                        const dateKey = `${refinedDate.getUTCFullYear()}-${String(refinedDate.getUTCMonth() + 1).padStart(2, '0')}-${String(refinedDate.getUTCDate()).padStart(2, '0')}`;
+                        const id = `${apsisKind}-${dateKey}`;
+                        if (existingIds.has(id)) continue;
+
+                        const fields = formatExactEventFields(refinedDate, distanceKm, apsisKind);
+                        EPHEMERIS_EVENTS.push({
+                            id,
+                            year: String(refinedDate.getUTCFullYear()),
+                            kind: apsisKind,
+                            distanceKm,
+                            timestampMs: fields.timestampMs,
+                            ...fields
+                        });
+                        existingIds.add(id);
+                    }
+
+                }
+
+                EPHEMERIS_EVENTS.sort((a, b) => a.timestampMs - b.timestampMs);
+            }
+
+            function generateFutureSupermoonCatalog() {
+                if (typeof SunCalc === 'undefined') return;
+
+                const currentYear = new Date().getUTCFullYear();
+                const startYear = 2026;
+                const endYear = currentYear + 30;
+                const knownIds = new Set(SUPERMOON_EVENTS.map((ev) => ev.id));
+                const generated = [];
+
+                for (let year = startYear; year <= endYear; year++) {
+                    let previousPhase = null;
+                    let previousFraction = -Infinity;
+
+                    for (let sampleMs = Date.UTC(year - 1, 11, 15);
+                        sampleMs <= Date.UTC(year + 1, 0, 15);
+                        sampleMs += 12 * 60 * 60 * 1000) {
+                        const date = new Date(sampleMs);
+                        const illumination = SunCalc.getMoonIllumination(date);
+                        const phase = illumination.phase;
+                        const fraction = illumination.fraction;
+
+                        if (previousPhase !== null && previousFraction < fraction &&
+                            fraction > SunCalc.getMoonIllumination(new Date(sampleMs + 12 * 60 * 60 * 1000)).fraction &&
+                            fraction > 0.997) {
+                            const refined = findFullMoonNear(sampleMs);
+                            if (!refined) continue;
+
+                            const month = refined.getUTCMonth();
+                            const id = `${refined.getUTCFullYear()}-${String(refined.getUTCMonth() + 1).padStart(2, '0')}-${String(refined.getUTCDate()).padStart(2, '0')}`;
+                            if (refined.getUTCFullYear() !== year || knownIds.has(id)) {
+                                previousPhase = phase;
+                                previousFraction = fraction;
+                                continue;
+                            }
+
+                            const position = SunCalc.getMoonPosition(refined, -6.2088, 106.8456);
+                            const distanceKm = Math.round(position.distance);
+                            if (distanceKm < 361885) {
+                                const utcIso = refined.toISOString();
+                                const wibDate = new Date(refined.getTime() + 7 * 60 * 60 * 1000);
+                                const dateLabel = refined.toLocaleDateString('en-US', {
+                                    timeZone: 'UTC',
+                                    month: 'short',
+                                    day: 'numeric',
+                                    year: 'numeric'
+                                });
+                                const wibLabel = wibDate.toLocaleDateString('en-US', {
+                                    timeZone: 'UTC',
+                                    month: 'short',
+                                    day: 'numeric',
+                                    year: 'numeric'
+                                }) + ` (${String(wibDate.getUTCHours()).padStart(2, '0')}:${String(wibDate.getUTCMinutes()).padStart(2, '0')} WIB)`;
+
+                                generated.push({
+                                    id,
+                                    year: String(year),
+                                    dateLabel,
+                                    wibLabel,
+                                    utcIso,
+                                    name: getFullMoonName(month),
+                                    badge: 'Supermoon',
+                                    distanceKm,
+                                    distanceText: `~${distanceKm.toLocaleString()} km`,
+                                    tagClass: 'tag-standard',
+                                    cutoffNote: `Close full moon (${distanceKm.toLocaleString()} km), calculated locally with SunCalc.`,
+                                    timestampMs: refined.getTime(),
+                                    kind: 'supermoon'
+                                });
+                                knownIds.add(id);
+                            }
+                        }
+
+                        previousPhase = phase;
+                        previousFraction = fraction;
+                    }
+                }
+
+                const closestByYear = new Map();
+                for (const ev of generated) {
+                    const currentClosest = closestByYear.get(ev.year);
+                    if (!currentClosest || ev.distanceKm < currentClosest.distanceKm) {
+                        closestByYear.set(ev.year, ev);
+                    }
+                }
+                for (const ev of closestByYear.values()) {
+                    ev.badge = `Closest of ${ev.year}`;
+                    ev.tagClass = 'tag-closest';
+                }
+
+                SUPERMOON_EVENTS.push(...generated);
+                SUPERMOON_EVENTS.sort((a, b) => a.timestampMs - b.timestampMs);
+            }
+
+            generateFutureSupermoonCatalog();
+            for (let i = 0; i < SUPERMOON_EVENTS.length; i++) {
+                SUPERMOON_EVENTS[i].timestampMs = Date.parse(SUPERMOON_EVENTS[i].utcIso);
+            }
+
+            generateExactPhaseAndApsisEvents();
+
+            function findMatchingSupermoon(dateMs) {
+                let best = null;
+                let minDiff = Infinity;
+                for (let i = 0; i < SUPERMOON_EVENTS.length; i++) {
+                    const ev = SUPERMOON_EVENTS[i];
+                    const diff = Math.abs(dateMs - ev.timestampMs);
+                    if (diff <= 1.35 * MS_PER_DAY && diff < minDiff) {
+                        minDiff = diff;
+                        best = ev;
+                    }
+                }
+                return best;
+            }
+
+            function getUtcDateKey(dateMs) {
+                const date = new Date(dateMs);
+                return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+            }
+
+            function getPrimaryEphemerisEvent(moonData) {
+                if (!moonData) return null;
+                const events = moonData.ephemerisEvents;
+                if (events && events.length > 0) return events[0];
+                return null;
+            }
+
+            function findMatchingEphemerisEvents(dateMs) {
+                const dateKey = getUtcDateKey(dateMs);
+                const matches = [];
+                const seen = new Set();
+
+                for (let i = 0; i < EPHEMERIS_EVENTS.length; i++) {
+                    const ev = EPHEMERIS_EVENTS[i];
+                    if (ev.timestampMs && getUtcDateKey(ev.timestampMs) === dateKey) {
+                        matches.push(ev);
+                        seen.add(ev.id);
+                    }
+                }
+
+                const supermoon = findMatchingSupermoon(dateMs);
+                if (supermoon && Math.abs(dateMs - supermoon.timestampMs) < 0.85 * MS_PER_DAY) {
+                    if (!seen.has(supermoon.id)) {
+                        matches.push(supermoon);
+                        seen.add(supermoon.id);
+                    }
+                }
+
+                const kindPriority = {
+                    eclipse: 0,
+                    supermoon: 1,
+                    perigee: 2,
+                    apogee: 3,
+                    full: 4,
+                    new: 5
+                };
+                matches.sort((a, b) => {
+                    const kindDiff = (kindPriority[a.kind] ?? 99) - (kindPriority[b.kind] ?? 99);
+                    if (kindDiff !== 0) return kindDiff;
+                    return Math.abs(a.timestampMs - dateMs) - Math.abs(b.timestampMs - dateMs);
+                });
+                return matches;
+            }
+
+            const moonDataCache = new Map();
+
+            function getMoonData(date) {
+                const dateMs = date.getTime();
+                const cacheKey = Math.round(dateMs / (6 * 60 * 60 * 1000));
+                if (moonDataCache.has(cacheKey)) {
+                    return moonDataCache.get(cacheKey);
+                }
+
+                const supermoon = findMatchingSupermoon(dateMs);
+                let distanceKm;
+                if (supermoon && Math.abs(dateMs - supermoon.timestampMs) < 0.85 * MS_PER_DAY) {
+                    distanceKm = supermoon.distanceKm;
+                }
+
+                const ephemerisEvents = findMatchingEphemerisEvents(dateMs);
+                if (!distanceKm) {
+                    for (let i = 0; i < ephemerisEvents.length; i++) {
+                        const event = ephemerisEvents[i];
+                        if (event.distanceKm && Number.isFinite(event.distanceKm)) {
+                            distanceKm = event.distanceKm;
+                            break;
+                        }
+                    }
+                }
+
+                let phase;
+                let illumination;
+                let ageDays;
+                let calculationSource = 'manual';
+
+                if (typeof SunCalc !== 'undefined') {
+                    const moonIllumination = SunCalc.getMoonIllumination(date);
+                    const moonPosition = SunCalc.getMoonPosition(date, -6.2088, 106.8456);
+                    phase = moonIllumination.phase;
+                    illumination = moonIllumination.fraction;
+                    ageDays = phase * SYNODIC_MONTH;
+                    if (!distanceKm && Number.isFinite(moonPosition.distance)) {
+                        distanceKm = Math.round(moonPosition.distance);
+                    }
+                    calculationSource = 'suncalc';
+                } else {
+                    const elapsedDays = (dateMs - REFERENCE_NEW_MOON_MS) / MS_PER_DAY;
+                    phase = (elapsedDays % SYNODIC_MONTH) / SYNODIC_MONTH;
+                    if (phase < 0) phase += 1;
+                    ageDays = phase * SYNODIC_MONTH;
+                    illumination = 0.5 * (1 - Math.cos(2 * Math.PI * phase));
+                }
+
+                if (!distanceKm) {
+                    const anomDays = (dateMs - REFERENCE_PERIGEE_MS) / MS_PER_DAY;
+                    const anomAngle = (anomDays / ANOMALISTIC_MONTH) * Math.PI * 2;
+                    distanceKm = Math.round(384400 - 24800 * Math.cos(anomAngle));
+                }
+
+                let name = 'Full Moon';
+                if (phase < 0.022 || phase >= 0.978) {
+                    name = 'New Moon';
+                } else if (phase < 0.228) {
+                    name = 'Waxing Crescent';
+                } else if (phase < 0.272) {
+                    name = 'First Quarter';
+                } else if (phase < 0.478) {
+                    name = 'Waxing Gibbous';
+                } else if (phase < 0.522) {
+                    name = 'Full Moon';
+                } else if (phase < 0.728) {
+                    name = 'Waning Gibbous';
+                } else if (phase < 0.772) {
+                    name = 'Last Quarter';
+                } else {
+                    name = 'Waning Crescent';
+                }
+
+                const result = {
+                    phase,
+                    illumination,
+                    ageDays,
+                    name,
+                    distanceKm,
+                    supermoon,
+                    ephemerisEvents,
+                    calculationSource
+                };
+
+                moonDataCache.set(cacheKey, result);
+                if (moonDataCache.size > 192) {
+                    moonDataCache.delete(moonDataCache.keys().next().value);
+                }
+                return result;
+            }
+
+            // =========================================================================
+            // 2. PROCEDURAL LUNAR SURFACE TEXTURE & 3D SPHERICAL TERMINATOR RENDERER
+            // =========================================================================
+            const TEX_SIZE = 320;
+            const moonTextureCanvas = document.createElement('canvas');
+            moonTextureCanvas.width = TEX_SIZE;
+            moonTextureCanvas.height = TEX_SIZE;
+
+            const SHADOW_SIZE = 160;
+            const lunarShadowCache = new Map();
+
+            function generateLunarTexture() {
+                const tctx = moonTextureCanvas.getContext('2d');
+                if (!tctx) return;
+
+                const cx = TEX_SIZE / 2;
+                const cy = TEX_SIZE / 2;
+                const r = TEX_SIZE / 2;
+
+                // Base lunar regolith gradient
+                const baseGrad = tctx.createRadialGradient(cx * 0.84, cy * 0.84, r * 0.08, cx, cy, r);
+                baseGrad.addColorStop(0, '#f8fafc');
+                baseGrad.addColorStop(0.62, '#cbd5e1');
+                baseGrad.addColorStop(1, '#94a3b8');
+
+                tctx.fillStyle = baseGrad;
+                tctx.beginPath();
+                tctx.arc(cx, cy, r, 0, Math.PI * 2);
+                tctx.fill();
+
+                tctx.save();
+                tctx.beginPath();
+                tctx.arc(cx, cy, r, 0, Math.PI * 2);
+                tctx.clip();
+
+                // Deterministic PRNG for consistent maria & craters
+                let seed = 4219;
+                function rand() {
+                    seed = (seed * 16807) % 2147483647;
+                    return (seed - 1) / 2147483646;
+                }
+
+                // Lunar Maria (dark basaltic plains)
+                const maria = [
+                    { x: 0.36, y: 0.35, rx: 0.22, ry: 0.18, rot: -0.3, a: 0.24 },
+                    { x: 0.56, y: 0.32, rx: 0.15, ry: 0.13, rot: 0.2, a: 0.26 },
+                    { x: 0.65, y: 0.44, rx: 0.14, ry: 0.16, rot: 0.5, a: 0.22 },
+                    { x: 0.32, y: 0.52, rx: 0.18, ry: 0.22, rot: 0.1, a: 0.20 },
+                    { x: 0.48, y: 0.48, rx: 0.16, ry: 0.12, rot: -0.4, a: 0.19 },
+                    { x: 0.72, y: 0.35, rx: 0.08, ry: 0.07, rot: 0.0, a: 0.27 }
+                ];
+
+                for (let i = 0; i < maria.length; i++) {
+                    const m = maria[i];
+                    tctx.save();
+                    tctx.translate(m.x * TEX_SIZE, m.y * TEX_SIZE);
+                    tctx.rotate(m.rot);
+                    const g = tctx.createRadialGradient(0, 0, 0, 0, 0, m.rx * TEX_SIZE);
+                    g.addColorStop(0, `rgba(51, 65, 85, ${m.a})`);
+                    g.addColorStop(0.7, `rgba(71, 85, 105, ${m.a * 0.65})`);
+                    g.addColorStop(1, 'rgba(71, 85, 105, 0)');
+                    tctx.fillStyle = g;
+                    tctx.scale(1, m.ry / m.rx);
+                    tctx.beginPath();
+                    tctx.arc(0, 0, m.rx * TEX_SIZE, 0, Math.PI * 2);
+                    tctx.fill();
+                    tctx.restore();
+                }
+
+                // Impact craters & bright ejecta rims
+                for (let i = 0; i < 165; i++) {
+                    const angle = rand() * Math.PI * 2;
+                    const dist = Math.sqrt(rand()) * r * 0.94;
+                    const x = cx + Math.cos(angle) * dist;
+                    const y = cy + Math.sin(angle) * dist;
+                    const cr = (rand() * rand()) * 13 + 1.4;
+
+                    tctx.beginPath();
+                    tctx.arc(x, y, cr, 0, Math.PI * 2);
+                    tctx.fillStyle = `rgba(30, 41, 59, ${0.06 + rand() * 0.12})`;
+                    tctx.fill();
+
+                    tctx.beginPath();
+                    tctx.arc(x - cr * 0.14, y - cr * 0.14, cr * 0.92, 0, Math.PI * 2);
+                    tctx.strokeStyle = `rgba(255, 255, 255, ${0.08 + rand() * 0.14})`;
+                    tctx.lineWidth = Math.max(0.5, cr * 0.12);
+                    tctx.stroke();
+                }
+
+                // Tycho-style bright ray crater
+                const tychoX = cx * 0.92;
+                const tychoY = cy * 1.54;
+                const rayGrad = tctx.createRadialGradient(tychoX, tychoY, 2, tychoX, tychoY, 52);
+                rayGrad.addColorStop(0, 'rgba(255, 255, 255, 0.38)');
+                rayGrad.addColorStop(0.22, 'rgba(255, 255, 255, 0.13)');
+                rayGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                tctx.fillStyle = rayGrad;
+                tctx.beginPath();
+                tctx.arc(tychoX, tychoY, 52, 0, Math.PI * 2);
+                tctx.fill();
+
+                // Spherical limb darkening
+                const limbGrad = tctx.createRadialGradient(cx, cy, r * 0.72, cx, cy, r);
+                limbGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+                limbGrad.addColorStop(1, 'rgba(5, 8, 18, 0.48)');
+                tctx.fillStyle = limbGrad;
+                tctx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
+
+                tctx.restore();
+            }
+
+            // Renders and caches the spherical terminator shadow in coarse phase steps.
+            function renderSphericalShadow(phase) {
+                let normalizedPhase = phase % 1;
+                if (normalizedPhase < 0) normalizedPhase += 1;
+                const cacheKey = Math.round(normalizedPhase * 64) % 64;
+                if (lunarShadowCache.has(cacheKey)) {
+                    return lunarShadowCache.get(cacheKey);
+                }
+
+                const shadeCanvas = document.createElement('canvas');
+                shadeCanvas.width = SHADOW_SIZE;
+                shadeCanvas.height = SHADOW_SIZE;
+                const sctx = shadeCanvas.getContext('2d', { alpha: true });
+                if (!sctx) return null;
+
+                const img = sctx.createImageData(SHADOW_SIZE, SHADOW_SIZE);
+                const data = img.data;
+                const half = SHADOW_SIZE / 2;
+                const invHalf = 1 / half;
+
+                // Sun direction vector from lunar phase [0..1]
+                // phase = 0 (New): sun behind moon (sz = -1)
+                // phase = 0.25 (First Quarter): sun from right (sx = +1, sz = 0)
+                // phase = 0.5 (Full): sun from viewer (sz = +1)
+                // phase = 0.75 (Last Quarter): sun from left (sx = -1, sz = 0)
+                const theta = phase * Math.PI * 2;
+                const sx = Math.sin(theta);
+                const sz = -Math.cos(theta);
+                const maxAlpha = Math.round(0.88 * 255);
+
+                for (let py = 0; py < SHADOW_SIZE; py++) {
+                    const ny = (py + 0.5 - half) * invHalf;
+                    const ny2 = ny * ny;
+                    const rowOffset = py * SHADOW_SIZE * 4;
+
+                    for (let px = 0; px < SHADOW_SIZE; px++) {
+                        const nx = (px + 0.5 - half) * invHalf;
+                        const r2 = nx * nx + ny2;
+                        const idx = rowOffset + px * 4;
+
+                        if (r2 > 1.0) {
+                            data[idx + 3] = 0;
+                            continue;
+                        }
+
+                        const nz = Math.sqrt(1.0 - r2);
+                        const dot = nx * sx + nz * sz;
+
+                        // Smooth twilight band along the terminator
+                        let shadowFactor = 0;
+                        if (dot <= -0.06) {
+                            shadowFactor = 1;
+                        } else if (dot < 0.06) {
+                            const t = (0.06 - dot) / 0.12;
+                            shadowFactor = t * t * (3 - 2 * t);
+                        }
+
+                        data[idx] = 5;
+                        data[idx + 1] = 8;
+                        data[idx + 2] = 17;
+                        data[idx + 3] = Math.round(shadowFactor * maxAlpha);
+                    }
+                }
+
+                sctx.putImageData(img, 0, 0);
+                lunarShadowCache.set(cacheKey, shadeCanvas);
+                if (lunarShadowCache.size > 64) {
+                    lunarShadowCache.delete(lunarShadowCache.keys().next().value);
+                }
+                return shadeCanvas;
+            }
+
+            function drawMoon(ctx, x, y, r, phase, opacity, isCenter, isSupermoon, isDark) {
+                if (r <= 1 || opacity <= 0.01) return;
+
+                ctx.save();
+                ctx.globalAlpha = opacity;
+                ctx.translate(x, y);
+
+                const illumination = 0.5 * (1 - Math.cos(2 * Math.PI * phase));
+
+                // Atmospheric & Perigee Halo
+                if (isCenter || illumination > 0.14 || isSupermoon) {
+                    const timeIsFront = document.documentElement.classList.contains('time-front');
+                    const moonGlowScale = timeIsFront ? 0.42 : 1;
+                    const glowRadius = r * (isSupermoon ? (isCenter ? 2.45 : 1.75) : (isCenter ? 2.05 : 1.48));
+                    const glowAlpha = moonGlowScale * (isCenter ? (isSupermoon ? 0.36 : 0.25) : (isSupermoon ? 0.18 : 0.09)) * (0.28 + 0.72 * illumination);
+                    const halo = ctx.createRadialGradient(0, 0, r * 0.85, 0, 0, glowRadius);
+
+                    if (isSupermoon) {
+                        halo.addColorStop(0, `rgba(253, 230, 138, ${glowAlpha})`);
+                        halo.addColorStop(0.45, `rgba(251, 191, 36, ${glowAlpha * 0.44})`);
+                        halo.addColorStop(1, isDark ? 'rgba(5, 7, 13, 0)' : 'rgba(255, 255, 255, 0)');
+                    } else {
+                        if (isDark) {
+                            halo.addColorStop(0, `rgba(205, 224, 255, ${glowAlpha})`);
+                            halo.addColorStop(0.5, `rgba(145, 175, 240, ${glowAlpha * 0.35})`);
+                            halo.addColorStop(1, 'rgba(5, 7, 13, 0)');
+                        } else {
+                            halo.addColorStop(0, `rgba(100, 116, 139, ${glowAlpha * 0.52})`);
+                            halo.addColorStop(0.5, `rgba(148, 163, 184, ${glowAlpha * 0.22})`);
+                            halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                        }
+                    }
+
+                    ctx.fillStyle = halo;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, glowRadius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Draw sunlit lunar surface texture with subtle libration tilt
+                const tiltAngle = Math.sin(phase * Math.PI * 2) * 0.14;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(0, 0, r, 0, Math.PI * 2);
+                ctx.clip();
+                ctx.rotate(tiltAngle);
+                ctx.drawImage(moonTextureCanvas, -r, -r, r * 2, r * 2);
+                ctx.restore();
+
+                // Draw the cached 3D spherical terminator shadow with faint Earthshine.
+                const shadowCanvas = renderSphericalShadow(phase);
+                if (shadowCanvas) {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(0, 0, r + 0.4, 0, Math.PI * 2);
+                    ctx.clip();
+                    ctx.drawImage(shadowCanvas, -r, -r, r * 2, r * 2);
+                    ctx.restore();
+                }
+
+                // Rim ring
+                ctx.beginPath();
+                ctx.arc(0, 0, r, 0, Math.PI * 2);
+                if (isSupermoon) {
+                    ctx.strokeStyle = isDark
+                        ? (isCenter ? 'rgba(253, 224, 71, 0.44)' : 'rgba(253, 224, 71, 0.22)')
+                        : (isCenter ? 'rgba(180, 83, 9, 0.42)' : 'rgba(180, 83, 9, 0.24)');
+                    ctx.lineWidth = isCenter ? 1.6 : 1;
+                } else {
+                    ctx.strokeStyle = isDark
+                        ? (isCenter ? 'rgba(200, 220, 255, 0.18)' : 'rgba(200, 220, 255, 0.08)')
+                        : (isCenter ? 'rgba(100, 116, 139, 0.28)' : 'rgba(100, 116, 139, 0.14)');
+                    ctx.lineWidth = 1;
+                }
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            // =========================================================================
+            // 3. CANVAS, STARFIELD & HORIZONTAL ORBITAL CAROUSEL PHYSICS
+            // =========================================================================
+            const canvas = document.getElementById('lunarCanvas');
+            const ctx = canvas ? canvas.getContext('2d') : null;
+            const stageContainer = document.getElementById('stage-container');
+
+            let width = window.innerWidth || 1024;
+            let height = window.innerHeight || 768;
+            let dpr = Math.min(window.devicePixelRatio || 1, 2);
+            let resizeFrameId = null;
+
+            // Helper for generous horizontal spacing between moons
+            function getOrbitalSpacing(viewWidth) {
+                return Math.max(210, Math.min(310, viewWidth * 0.28));
+            }
+
+            const stars = [];
+            function initStars() {
+                stars.length = 0;
+                for (let i = 0; i < 180; i++) {
+                    stars.push({
+                        x: Math.random(),
+                        y: Math.random(),
+                        size: Math.random() * 1.6 + 0.35,
+                        alpha: Math.random() * 0.7 + 0.22,
+                        twinkleSpeed: Math.random() * 0.003 + 0.001,
+                        twinkleOffset: Math.random() * Math.PI * 2,
+                        depth: Math.random() * 0.8 + 0.2
+                    });
+                }
+            }
+
+            const nodeDateLabelCache = new Map();
+            function getNodeDateLabel(date, includeYear) {
+                const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}-${includeYear ? 'y' : 'n'}`;
+                if (nodeDateLabelCache.has(key)) {
+                    return nodeDateLabelCache.get(key);
+                }
+                const label = date.toLocaleDateString([], includeYear
+                    ? { month: 'short', day: 'numeric', year: '2-digit' }
+                    : { month: 'short', day: 'numeric' });
+                nodeDateLabelCache.set(key, label);
+                if (nodeDateLabelCache.size > 128) {
+                    nodeDateLabelCache.delete(nodeDateLabelCache.keys().next().value);
+                }
+                return label;
+            }
+
+            function resizeCanvas() {
+                if (!canvas || !ctx) return;
+                const nextWidth = window.innerWidth || document.documentElement.clientWidth || 1024;
+                const nextHeight = window.innerHeight || document.documentElement.clientHeight || 768;
+                const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+                const backingWidth = Math.floor(nextWidth * nextDpr);
+                const backingHeight = Math.floor(nextHeight * nextDpr);
+
+                if (width === nextWidth &&
+                    height === nextHeight &&
+                    dpr === nextDpr &&
+                    canvas.width === backingWidth &&
+                    canvas.height === backingHeight) {
+                    return;
+                }
+
+                width = nextWidth;
+                height = nextHeight;
+                dpr = nextDpr;
+                canvas.width = backingWidth;
+                canvas.height = backingHeight;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            function scheduleCanvasResize() {
+                if (resizeFrameId !== null) return;
+                resizeFrameId = requestAnimationFrame(() => {
+                    resizeFrameId = null;
+                    resizeCanvas();
+                });
+            }
+
+            window.addEventListener('resize', scheduleCanvasResize);
+            if (typeof ResizeObserver !== 'undefined' && document.body) {
+                const ro = new ResizeObserver(scheduleCanvasResize);
+                ro.observe(document.body);
+            }
+
+            // Carousel state & silky inertia + magnetic snap physics
+            let dayOffset = 0.0;
+            let targetDayOffset = 0.0;
+            let velocity = 0.0;
+            let isDragging = false;
+            let dragStartX = 0;
+            let dragMoved = false;
+            let lastPointerX = 0;
+            let lastPointerTime = 0;
+            let wheelSnapTimer = null;
+            let isWheelScrolling = false;
+            let isFocusMode = false;
+            let focusTransition = 0.0; // Smooth 0..1 blend between orbital view & pure moon focus
+            let fixedTargetMs = null;
+            let fixedTargetDayOffset = null;
+            let orbitSpin = null;
+            let animationFrameId = null;
+            let clockIntervalId = null;
+            let hudLastUpdatedAt = -Infinity;
+
+            function clearFixedDateSpin() {
+                fixedTargetMs = null;
+                fixedTargetDayOffset = null;
+                orbitSpin = null;
+            }
+
+            function setFocusMode(enabled) {
+                isFocusMode = Boolean(enabled);
+                document.body.classList.toggle('focus-mode', isFocusMode);
+                if (focusModeBtn) {
+                    focusModeBtn.setAttribute('aria-pressed', isFocusMode ? 'true' : 'false');
+                }
+                if (isFocusMode) {
+                    closeSupermoonDrawer(false);
+                }
+            }
+
+            function toggleFocusMode() {
+                setFocusMode(!isFocusMode);
+            }
+
+            function onPointerDown(clientX) {
+                isDragging = true;
+                isWheelScrolling = false;
+                clearFixedDateSpin();
+                if (wheelSnapTimer) clearTimeout(wheelSnapTimer);
+                velocity = 0;
+                dragStartX = clientX;
+                dragMoved = false;
+                lastPointerX = clientX;
+                lastPointerTime = performance.now();
+            }
+
+            function onPointerMove(clientX) {
+                if (!isDragging) return;
+                const now = performance.now();
+                const dt = Math.max(4, now - lastPointerTime);
+                const dx = clientX - lastPointerX;
+
+                if (Math.abs(clientX - dragStartX) > 6) {
+                    dragMoved = true;
+                }
+
+                const spacing = getOrbitalSpacing(width);
+                const deltaDays = -dx / spacing;
+
+                targetDayOffset += deltaDays;
+                dayOffset = targetDayOffset;
+
+                // Exponentially smoothed release velocity for natural flick throws
+                const instantVel = (deltaDays / dt) * 16.67;
+                velocity = velocity * 0.45 + instantVel * 0.55;
+
+                lastPointerX = clientX;
+                lastPointerTime = now;
+            }
+
+            function onPointerUp(clientX) {
+                if (!isDragging) return;
+                isDragging = false;
+
+                // If user tapped/clicked a moon without dragging, smoothly spin to that moon!
+                if (!dragMoved && typeof clientX === 'number') {
+                    const spacing = getOrbitalSpacing(width);
+                    const clickedRelDays = (clientX - width / 2) / spacing;
+                    const clickedDay = Math.round(dayOffset + clickedRelDays);
+                    if (clickedDay !== Math.round(dayOffset)) {
+                        targetDayOffset = clickedDay;
+                        velocity = 0;
+                        return;
+                    }
+                }
+
+                // If released slowly without a flick, snap cleanly to the nearest moon
+                if (Math.abs(velocity) < 0.025) {
+                    velocity = 0;
+                    targetDayOffset = Math.round(targetDayOffset);
+                } else {
+                    // Clamp extreme flick speeds and project landing onto a whole day
+                    velocity = Math.max(-1.6, Math.min(1.6, velocity));
+                }
+            }
+
+            if (stageContainer) {
+                stageContainer.addEventListener('mousedown', (e) => onPointerDown(e.clientX));
+                stageContainer.addEventListener('touchstart', (e) => {
+                    if (e.touches && e.touches.length === 1) {
+                        onPointerDown(e.touches[0].clientX);
+                    }
+                }, { passive: true });
+            }
+
+            window.addEventListener('mousemove', (e) => onPointerMove(e.clientX));
+            window.addEventListener('mouseup', (e) => onPointerUp(e.clientX));
+
+            window.addEventListener('touchmove', (e) => {
+                if (isDragging && e.touches && e.touches.length === 1) {
+                    onPointerMove(e.touches[0].clientX);
+                }
+            }, { passive: true });
+            window.addEventListener('touchend', (e) => {
+                const endX = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0].clientX : undefined;
+                onPointerUp(endX);
+            });
+
+            // Wheel scroll (vertical wheel or horizontal trackpad swipe) with debounced snap
+            window.addEventListener('wheel', (e) => {
+                const drawer = document.getElementById('supermoon-drawer');
+                if (drawer && !drawer.classList.contains('hidden')) {
+                    return; // Allow normal scrolling inside the Supermoon catalog drawer
+                }
+                e.preventDefault();
+                clearFixedDateSpin();
+                const dominantDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+                targetDayOffset += dominantDelta * 0.0024;
+                velocity = 0;
+                isWheelScrolling = true;
+
+                if (wheelSnapTimer) clearTimeout(wheelSnapTimer);
+                wheelSnapTimer = setTimeout(() => {
+                    isWheelScrolling = false;
+                    targetDayOffset = Math.round(targetDayOffset);
+                }, 140);
+            }, { passive: false });
+
+            // Keyboard navigation
+            window.addEventListener('keydown', (e) => {
+                const drawerIsOpen = supermoonDrawer &&
+                    !supermoonDrawer.classList.contains('hidden') &&
+                    supermoonDrawer.classList.contains('open');
+
+                if (e.key === 'Tab' && drawerIsOpen) {
+                    const focusable = Array.from(supermoonDrawer.querySelectorAll('button:not([disabled])'))
+                        .filter((element) => element.tabIndex >= 0);
+                    if (focusable.length > 0) {
+                        const first = focusable[0];
+                        const last = focusable[focusable.length - 1];
+                        if (e.shiftKey && (document.activeElement === first || !supermoonDrawer.contains(document.activeElement))) {
+                            e.preventDefault();
+                            last.focus();
+                        } else if (!e.shiftKey && (document.activeElement === last || !supermoonDrawer.contains(document.activeElement))) {
+                            e.preventDefault();
+                            first.focus();
+                        }
+                    }
+                } else if (drawerIsOpen && (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === ' ' || e.key === 'r' || e.key === 'R' || e.key === 'Home')) {
+                    return;
+                }
+
+                if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    isWheelScrolling = false;
+                    clearFixedDateSpin();
+                    targetDayOffset = Math.round(targetDayOffset) + 1;
+                    velocity = 0;
+                } else if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    isWheelScrolling = false;
+                    clearFixedDateSpin();
+                    targetDayOffset = Math.round(targetDayOffset) - 1;
+                    velocity = 0;
+                } else if (e.key === 'r' || e.key === 'R') {
+                    e.preventDefault();
+                    resetToLiveNow();
+                } else if (e.key === 's' || e.key === 'S') {
+                    if (isFocusMode) setFocusMode(false);
+                    if (supermoonDrawer && supermoonDrawer.classList.contains('hidden')) {
+                        openSupermoonDrawer();
+                    } else {
+                        closeSupermoonDrawer();
+                    }
+                } else if (e.key === 'f' || e.key === 'F') {
+                    toggleFocusMode();
+                } else if (e.key === 'd' || e.key === 'D') {
+                    if (themeToggleBtn) themeToggleBtn.click();
+                } else if (e.key === 't' || e.key === 'T') {
+                    if (timeLayerBtn) timeLayerBtn.click();
+                } else if (e.key === 'h' || e.key === 'H') {
+                    if (clockFormatBtn) clockFormatBtn.click();
+                } else if (e.key === 'Escape') {
+                    if (isFocusMode) {
+                        setFocusMode(false);
+                    } else {
+                        closeSupermoonDrawer();
+                    }
+                } else if (e.key === 'Home') {
+                    resetToLiveNow();
+                }
+            });
+
+            function resetToLiveNow() {
+                isWheelScrolling = false;
+                clearFixedDateSpin();
+                startOrbitSpin(0, null);
+                velocity = 0;
+            }
+
+            function getCalendarDayOffset(fromMs, toMs) {
+                const from = new Date(fromMs);
+                const to = new Date(toMs);
+                const fromDay = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+                const toDay = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
+                return Math.round((toDay - fromDay) / MS_PER_DAY);
+            }
+
+            function jumpToTimestamp(utcIso) {
+                const targetMs = Date.parse(utcIso);
+                if (isNaN(targetMs)) return;
+                isWheelScrolling = false;
+                const targetDayOffset = getCalendarDayOffset(Date.now(), targetMs);
+                startOrbitSpin(targetDayOffset, targetMs);
+                velocity = 0;
+            }
+
+            function startOrbitSpin(endDayOffset, endFixedMs) {
+                fixedTargetMs = null;
+                fixedTargetDayOffset = null;
+                orbitSpin = {
+                    startMs: performance.now(),
+                    startDayOffset: dayOffset,
+                    endDayOffset,
+                    endFixedMs
+                };
+                targetDayOffset = endDayOffset;
+                velocity = 0;
+            }
+
+            // =========================================================================
+            // 4. DOM CONTROLS, LIVE CLOCK & SUPERMOON DRAWER
+            // =========================================================================
+            const clockEl = document.getElementById('live-clock');
+            const dateTopEl = document.getElementById('live-date-top');
+            const liveIndicatorEl = document.getElementById('live-indicator');
+            const resetNowBtn = document.getElementById('reset-now-btn');
+            const prevDayBtn = document.getElementById('prev-day-btn');
+            const nextDayBtn = document.getElementById('next-day-btn');
+            const themeToggleBtn = document.getElementById('theme-toggle-btn');
+            const themeToggleLabel = document.getElementById('theme-toggle-label');
+            const timeLayerBtn = document.getElementById('time-layer-btn');
+            const timeLayerLabel = document.getElementById('time-layer-label');
+            const clockFormatBtn = document.getElementById('clock-format-btn');
+            const clockFormatLabel = document.getElementById('clock-format-label');
+
+            const toggleCatalogBtn = document.getElementById('toggle-catalog-btn');
+            const focusModeBtn = document.getElementById('focus-mode-btn');
+            const exitFocusBtn = document.getElementById('exit-focus-btn');
+            const focusClockEl = clockEl;
+            const focusDateEl = dateTopEl;
+            const focusMoonNameEl = document.getElementById('focus-moon-name');
+            const closeCatalogBtn = document.getElementById('close-catalog-btn');
+            const drawerBackdrop = document.getElementById('drawer-backdrop');
+            const supermoonDrawer = document.getElementById('supermoon-drawer');
+            const supermoonListEl = document.getElementById('supermoon-list');
+            const yearTabs = document.querySelectorAll('#year-filter-tabs .year-tab');
+            const kindTabs = document.querySelectorAll('#kind-filter-tabs .kind-tab');
+
+            const selectedRelativeBadge = document.getElementById('selected-relative-badge');
+            const selectedDateLabel = document.getElementById('selected-date-label');
+            const supermoonBadge = document.getElementById('supermoon-badge');
+            const ephemerisBadge = document.getElementById('ephemeris-badge');
+            const phaseNameEl = document.getElementById('phase-name');
+            const illuminationValEl = document.getElementById('illumination-val');
+            const distanceValEl = document.getElementById('distance-val');
+            const ageValEl = document.getElementById('age-val');
+            const cycleValEl = document.getElementById('cycle-val');
+
+            function getCurrentTheme() {
+                return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+            }
+
+            function isDarkTheme() {
+                return getCurrentTheme() === 'dark';
+            }
+
+            function applyTheme(theme, persist) {
+                const normalizedTheme = theme === 'dark' ? 'dark' : 'light';
+                const isDark = normalizedTheme === 'dark';
+
+                document.documentElement.setAttribute('data-theme', normalizedTheme);
+                const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+                if (themeColorMeta) {
+                    themeColorMeta.setAttribute('content', isDark ? '#05070d' : '#ffffff');
+                }
+
+                if (themeToggleBtn) {
+                    themeToggleBtn.setAttribute('aria-checked', isDark ? 'true' : 'false');
+                    themeToggleBtn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+                    themeToggleBtn.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+                }
+                if (themeToggleLabel) {
+                    themeToggleLabel.textContent = isDark ? 'Light' : 'Dark';
+                }
+
+                if (persist) {
+                    try {
+                        localStorage.setItem('moon-el-theme', normalizedTheme);
+                    } catch (e) { }
+                }
+            }
+
+            applyTheme(getCurrentTheme(), false);
+            if (themeToggleBtn) {
+                themeToggleBtn.addEventListener('click', () => {
+                    applyTheme(isDarkTheme() ? 'light' : 'dark', true);
+                });
+            }
+
+            function isTimeInFront() {
+                return document.documentElement.classList.contains('time-front');
+            }
+
+            function applyTimeLayer(front, persist) {
+                document.documentElement.classList.toggle('time-front', front);
+                if (timeLayerBtn) {
+                    timeLayerBtn.setAttribute('aria-checked', front ? 'true' : 'false');
+                    timeLayerBtn.setAttribute('aria-label', front ? 'Put time behind the Moon' : 'Put time in front of the Moon');
+                    timeLayerBtn.setAttribute('title', front ? 'Put time behind the Moon (T)' : 'Put time in front of the Moon (T)');
+                }
+                if (timeLayerLabel) {
+                    timeLayerLabel.textContent = front ? 'Time Front' : 'Time Back';
+                }
+                if (persist) {
+                    try {
+                        localStorage.setItem('moon-el-time-layer', front ? 'front' : 'back');
+                    } catch (e) { }
+                }
+            }
+
+            applyTimeLayer(isTimeInFront(), false);
+            if (timeLayerBtn) {
+                timeLayerBtn.addEventListener('click', () => {
+                    applyTimeLayer(!isTimeInFront(), true);
+                });
+            }
+
+            function applyClockFormat(format, persist) {
+                const normalizedFormat = format === '12' ? '12' : '24';
+                const is12Hour = normalizedFormat === '12';
+                document.documentElement.setAttribute('data-clock-format', normalizedFormat);
+                if (clockFormatBtn) {
+                    clockFormatBtn.setAttribute('aria-checked', is12Hour ? 'true' : 'false');
+                    clockFormatBtn.setAttribute('aria-label', is12Hour ? 'Switch to 24-hour clock' : 'Switch to 12-hour clock');
+                    clockFormatBtn.setAttribute('title', is12Hour ? 'Switch to 24-hour clock (H)' : 'Switch to 12-hour clock (H)');
+                }
+                if (clockFormatLabel) {
+                    clockFormatLabel.textContent = is12Hour ? '12H' : '24H';
+                }
+                if (persist) {
+                    try {
+                        localStorage.setItem('moon-el-clock-format', normalizedFormat);
+                    } catch (e) { }
+                }
+                updateTopLiveClock();
+            }
+
+            applyClockFormat(document.documentElement.dataset.clockFormat || '24', false);
+            if (clockFormatBtn) {
+                clockFormatBtn.addEventListener('click', () => {
+                    applyClockFormat(document.documentElement.dataset.clockFormat === '12' ? '24' : '12', true);
+                });
+            }
+
+            if (resetNowBtn) resetNowBtn.addEventListener('click', resetToLiveNow);
+            if (focusModeBtn) focusModeBtn.addEventListener('click', () => setFocusMode(true));
+            if (exitFocusBtn) exitFocusBtn.addEventListener('click', () => setFocusMode(false));
+            if (prevDayBtn) {
+                prevDayBtn.addEventListener('click', () => {
+                    isWheelScrolling = false;
+                    clearFixedDateSpin();
+                    targetDayOffset = Math.round(targetDayOffset) - 1;
+                    velocity = 0;
+                });
+            }
+            if (nextDayBtn) {
+                nextDayBtn.addEventListener('click', () => {
+                    isWheelScrolling = false;
+                    clearFixedDateSpin();
+                    targetDayOffset = Math.round(targetDayOffset) + 1;
+                    velocity = 0;
+                });
+            }
+
+            let drawerCloseTimer = null;
+            let drawerPreviousFocus = null;
+
+            function openSupermoonDrawer() {
+                if (!supermoonDrawer || !drawerBackdrop) return;
+                if (!supermoonDrawer.classList.contains('hidden')) return;
+                if (drawerCloseTimer) {
+                    clearTimeout(drawerCloseTimer);
+                    drawerCloseTimer = null;
+                }
+                drawerPreviousFocus = document.activeElement;
+                drawerBackdrop.classList.remove('hidden');
+                supermoonDrawer.classList.remove('hidden');
+                drawerBackdrop.setAttribute('aria-hidden', 'false');
+                supermoonDrawer.setAttribute('aria-hidden', 'false');
+                requestAnimationFrame(() => {
+                    drawerBackdrop.classList.add('open');
+                    supermoonDrawer.classList.add('open');
+                    if (closeCatalogBtn) closeCatalogBtn.focus();
+                });
+            }
+
+            function closeSupermoonDrawer(restoreFocus = true) {
+                if (!supermoonDrawer || !drawerBackdrop) return;
+                if (drawerCloseTimer) clearTimeout(drawerCloseTimer);
+                drawerBackdrop.classList.remove('open');
+                supermoonDrawer.classList.remove('open');
+                drawerBackdrop.setAttribute('aria-hidden', 'true');
+                supermoonDrawer.setAttribute('aria-hidden', 'true');
+                drawerCloseTimer = setTimeout(() => {
+                    drawerBackdrop.classList.add('hidden');
+                    supermoonDrawer.classList.add('hidden');
+                    drawerCloseTimer = null;
+                    if (restoreFocus && drawerPreviousFocus && typeof drawerPreviousFocus.focus === 'function') {
+                        drawerPreviousFocus.focus();
+                    }
+                    drawerPreviousFocus = null;
+                }, 220);
+            }
+
+            if (toggleCatalogBtn) {
+                toggleCatalogBtn.addEventListener('click', () => {
+                    if (supermoonDrawer && supermoonDrawer.classList.contains('hidden')) {
+                        openSupermoonDrawer();
+                    } else {
+                        closeSupermoonDrawer();
+                    }
+                });
+            }
+            if (closeCatalogBtn) closeCatalogBtn.addEventListener('click', () => closeSupermoonDrawer());
+            if (drawerBackdrop) drawerBackdrop.addEventListener('click', () => closeSupermoonDrawer());
+
+            let activeYearFilter = 'ALL';
+            let activeKindFilter = 'ALL';
+
+            function renderSupermoonList() {
+                if (!supermoonListEl) return;
+                supermoonListEl.innerHTML = '';
+
+                const allEvents = [...SUPERMOON_EVENTS, ...EPHEMERIS_EVENTS].sort((a, b) => a.timestampMs - b.timestampMs);
+                let filtered = activeYearFilter === 'ALL'
+                    ? allEvents
+                    : allEvents.filter((ev) => ev.year === activeYearFilter);
+
+                if (activeKindFilter === 'SUPERMOON') {
+                    filtered = filtered.filter((ev) => ev.kind === 'supermoon');
+                } else if (activeKindFilter === 'PHASE') {
+                    filtered = filtered.filter((ev) => ev.kind === 'full' || ev.kind === 'new');
+                } else if (activeKindFilter === 'APSIS') {
+                    filtered = filtered.filter((ev) => ev.kind === 'perigee' || ev.kind === 'apogee');
+                } else if (activeKindFilter === 'ECLIPSE') {
+                    filtered = filtered.filter((ev) => ev.kind === 'eclipse');
+                }
+
+                for (let i = 0; i < filtered.length; i++) {
+                    const ev = filtered[i];
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'event-card';
+                    btn.setAttribute('aria-label', `Spin to ${ev.dateLabel}, ${ev.name}`);
+                    const utcTime = ev.timestampMs
+                        ? new Date(ev.timestampMs).toISOString().slice(11, 16) + ' UTC'
+                        : 'Exact timestamp';
+
+                    btn.innerHTML = `
+                        <div class="event-top">
+                            <div class="event-date-title">
+                                <span class="event-date mono">${ev.dateLabel}</span>
+                                <span class="event-name">• ${ev.name}</span>
+                            </div>
+                            <div class="event-meta">
+                                <span class="event-dist mono">${ev.distanceText}</span>
+                                <span class="tag-pill ${ev.tagClass}">${ev.badge}</span>
+                            </div>
+                        </div>
+                        <div class="event-wib-row">
+                            <span>UTC: <strong>${utcTime}</strong></span>
+                            <span>WIB: <strong>${ev.wibLabel}</strong></span>
+                            <span class="spin-cta">Spin to date →</span>
+                        </div>
+                        <p class="event-note">${ev.cutoffNote}</p>
+                    `;
+
+                    btn.addEventListener('click', () => {
+                        jumpToTimestamp(ev.utcIso);
+                        closeSupermoonDrawer();
+                    });
+
+                    supermoonListEl.appendChild(btn);
+                }
+            }
+
+            for (let i = 0; i < yearTabs.length; i++) {
+                yearTabs[i].addEventListener('click', function () {
+                    activeYearFilter = this.getAttribute('data-year') || 'ALL';
+                    for (let j = 0; j < yearTabs.length; j++) {
+                        const isActive = yearTabs[j] === this;
+                        yearTabs[j].classList.toggle('active', isActive);
+                        yearTabs[j].setAttribute('aria-selected', isActive ? 'true' : 'false');
+                        yearTabs[j].tabIndex = isActive ? 0 : -1;
+                    }
+                    renderSupermoonList();
+                });
+                yearTabs[i].addEventListener('keydown', function (e) {
+                    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                    e.preventDefault();
+                    const direction = e.key === 'ArrowRight' ? 1 : -1;
+                    const nextIndex = (i + direction + yearTabs.length) % yearTabs.length;
+                    yearTabs[nextIndex].click();
+                    yearTabs[nextIndex].focus();
+                });
+            }
+
+            for (let i = 0; i < kindTabs.length; i++) {
+                kindTabs[i].addEventListener('click', function () {
+                    activeKindFilter = this.getAttribute('data-kind') || 'ALL';
+                    for (let j = 0; j < kindTabs.length; j++) {
+                        const isActive = kindTabs[j] === this;
+                        kindTabs[j].classList.toggle('active', isActive);
+                        kindTabs[j].setAttribute('aria-selected', isActive ? 'true' : 'false');
+                        kindTabs[j].tabIndex = isActive ? 0 : -1;
+                    }
+                    renderSupermoonList();
+                });
+                kindTabs[i].addEventListener('keydown', function (e) {
+                    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                    e.preventDefault();
+                    const direction = e.key === 'ArrowRight' ? 1 : -1;
+                    const nextIndex = (i + direction + kindTabs.length) % kindTabs.length;
+                    kindTabs[nextIndex].click();
+                    kindTabs[nextIndex].focus();
+                });
+            }
+
+            function getTimezoneLabel(date) {
+                const offsetMin = -date.getTimezoneOffset();
+                if (offsetMin === 420) return 'WIB (UTC+7)';
+                if (offsetMin === 480) return 'WITA (UTC+8)';
+                if (offsetMin === 540) return 'WIT (UTC+9)';
+                const sign = offsetMin >= 0 ? '+' : '-';
+                const absMin = Math.abs(offsetMin);
+                const hrs = Math.floor(absMin / 60);
+                const mins = absMin % 60;
+                return mins === 0 ? `UTC${sign}${hrs}` : `UTC${sign}${hrs}:${String(mins).padStart(2, '0')}`;
+            }
+
+            function setTextIfChanged(element, text) {
+                if (element && element.textContent !== text) {
+                    element.textContent = text;
+                }
+            }
+
+            function updateTopLiveClock() {
+                const now = new Date();
+                const hh = String(now.getHours()).padStart(2, '0');
+                const mm = String(now.getMinutes()).padStart(2, '0');
+                const ss = String(now.getSeconds()).padStart(2, '0');
+                const tz = getTimezoneLabel(now);
+                let clockText = `${hh}:${mm}:${ss}`;
+                if (document.documentElement.dataset.clockFormat === '12') {
+                    const hour24 = now.getHours();
+                    const hour12 = hour24 % 12 || 12;
+                    const meridiem = hour24 >= 12 ? 'PM' : 'AM';
+                    clockText = `${hour12}:${mm}:${ss} ${meridiem}`;
+                }
+                const dateText = `${now.toLocaleDateString([], {
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric'
+                })} · ${tz}`;
+
+                setTextIfChanged(clockEl, clockText);
+                setTextIfChanged(focusClockEl, clockText);
+                setTextIfChanged(focusDateEl, dateText);
+                setTextIfChanged(dateTopEl, dateText);
+            }
+
+            function updateLunarHUD(nowMs) {
+                const selectedMs = fixedTargetMs !== null
+                    ? fixedTargetMs
+                    : nowMs + dayOffset * MS_PER_DAY;
+                const selectedDate = new Date(selectedMs);
+                const moon = getMoonData(selectedDate);
+                const primaryEvent = getPrimaryEphemerisEvent(moon);
+                let displayMoonName = moon.name;
+                if (primaryEvent) {
+                    if (primaryEvent.kind === 'eclipse') {
+                        displayMoonName = primaryEvent.name;
+                    } else if (primaryEvent.kind === 'full' || primaryEvent.kind === 'new') {
+                        displayMoonName = primaryEvent.name;
+                    } else if (primaryEvent.kind === 'perigee' || primaryEvent.kind === 'apogee') {
+                        displayMoonName = primaryEvent.name;
+                    } else if (moon.supermoon) {
+                        displayMoonName = `${moon.name} (${moon.supermoon.name})`;
+                    }
+                } else if (moon.supermoon) {
+                    displayMoonName = `${moon.name} (${moon.supermoon.name})`;
+                }
+
+                setTextIfChanged(phaseNameEl, displayMoonName);
+                setTextIfChanged(focusMoonNameEl, displayMoonName);
+                setTextIfChanged(illuminationValEl, `${(moon.illumination * 100).toFixed(1)}%`);
+                if (distanceValEl) {
+                    const eventDistance = primaryEvent && primaryEvent.distanceText
+                        ? primaryEvent.distanceText
+                        : null;
+                    setTextIfChanged(distanceValEl, moon.supermoon
+                        ? moon.supermoon.distanceText
+                        : eventDistance || `${moon.distanceKm.toLocaleString()} km`);
+                    const highlightDistance = Boolean(moon.supermoon) ||
+                        Boolean(primaryEvent && ['perigee', 'apogee', 'full', 'new'].includes(primaryEvent.kind));
+                    if (distanceValEl.classList.contains('amber-highlight') !== highlightDistance) {
+                        distanceValEl.classList.toggle('amber-highlight', highlightDistance);
+                    }
+                }
+                setTextIfChanged(ageValEl, `${moon.ageDays.toFixed(1)}d`);
+                setTextIfChanged(cycleValEl, `${Math.round(moon.phase * 100)}%`);
+                if (supermoonBadge) {
+                    supermoonBadge.classList.toggle('hidden', !Boolean(moon.supermoon));
+                }
+
+                let selectedDateText = selectedDate.toLocaleDateString([], {
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric'
+                });
+                if (primaryEvent && primaryEvent.timestampMs) {
+                    const exactUtc = new Date(primaryEvent.timestampMs).toISOString().slice(11, 16);
+                    selectedDateText += ` · ${exactUtc} UTC`;
+                }
+                setTextIfChanged(selectedDateLabel, selectedDateText);
+
+                if (ephemerisBadge) {
+                    if (primaryEvent) {
+                        const exactUtc = primaryEvent.timestampMs
+                            ? new Date(primaryEvent.timestampMs).toISOString().slice(11, 16)
+                            : '';
+                        let badgeText = primaryEvent.badge.toUpperCase();
+                        if (exactUtc) badgeText += ` · ${exactUtc} UTC`;
+                        if (primaryEvent.distanceText && ['perigee', 'apogee', 'supermoon'].includes(primaryEvent.kind)) {
+                            badgeText += ` · ${primaryEvent.distanceText}`;
+                        }
+                        ephemerisBadge.className = `ephemeris-badge kind-${primaryEvent.kind}`;
+                        setTextIfChanged(ephemerisBadge, badgeText);
+                    } else {
+                        ephemerisBadge.className = 'ephemeris-badge hidden';
+                    }
+                }
+
+                // Relative day badge & "Return to Now" visibility
+                const isLive = fixedTargetMs === null && Math.abs(dayOffset) < 0.08;
+                if (isLive) {
+                    if (selectedRelativeBadge) {
+                        setTextIfChanged(selectedRelativeBadge, 'RIGHT NOW');
+                        if (selectedRelativeBadge.classList.contains('shifted')) {
+                            selectedRelativeBadge.classList.remove('shifted');
+                        }
+                    }
+                    if (resetNowBtn) resetNowBtn.classList.add('hidden');
+                    if (liveIndicatorEl) liveIndicatorEl.classList.remove('paused');
+                } else {
+                    const roundedDays = Math.round(dayOffset);
+                    let badgeText = '';
+                    if (roundedDays === 0) {
+                        badgeText = dayOffset > 0 ? '+HOURS AHEAD' : '-HOURS AGO';
+                    } else if (roundedDays === 1) {
+                        badgeText = 'TOMORROW (+1D)';
+                    } else if (roundedDays === -1) {
+                        badgeText = 'YESTERDAY (-1D)';
+                    } else if (roundedDays > 1) {
+                        badgeText = `+${roundedDays} DAYS AHEAD`;
+                    } else {
+                        badgeText = `${roundedDays} DAYS AGO`;
+                    }
+
+                    if (selectedRelativeBadge) {
+                        setTextIfChanged(selectedRelativeBadge, badgeText);
+                        if (!selectedRelativeBadge.classList.contains('shifted')) {
+                            selectedRelativeBadge.classList.add('shifted');
+                        }
+                    }
+                    if (resetNowBtn) resetNowBtn.classList.remove('hidden');
+                    if (liveIndicatorEl) liveIndicatorEl.classList.add('paused');
+                }
+            }
+
+            // =========================================================================
+            // 5. MAIN ANIMATION LOOP
+            // =========================================================================
+            function renderLoop(timestamp) {
+                if (document.hidden) {
+                    animationFrameId = null;
+                    return;
+                }
+                if (!ctx) return;
+
+                const now = new Date();
+                const nowMs = now.getTime();
+
+                if (orbitSpin !== null) {
+                    const elapsed = timestamp - orbitSpin.startMs;
+                    const progress = Math.max(0, Math.min(1, elapsed / 650));
+                    const easedProgress = 1 - Math.pow(1 - progress, 3);
+                    dayOffset = orbitSpin.startDayOffset +
+                        (orbitSpin.endDayOffset - orbitSpin.startDayOffset) * easedProgress;
+                    targetDayOffset = orbitSpin.endDayOffset;
+
+                    if (progress >= 1) {
+                        dayOffset = orbitSpin.endDayOffset;
+                        if (orbitSpin.endFixedMs !== null) {
+                            fixedTargetMs = orbitSpin.endFixedMs;
+                            fixedTargetDayOffset = getCalendarDayOffset(nowMs, orbitSpin.endFixedMs);
+                        } else {
+                            fixedTargetMs = null;
+                            fixedTargetDayOffset = null;
+                        }
+                        orbitSpin = null;
+                    }
+                } else if (fixedTargetMs !== null && fixedTargetDayOffset !== null) {
+                    targetDayOffset = fixedTargetDayOffset;
+                    dayOffset = fixedTargetDayOffset;
+                }
+
+                const fixedDateSettled = orbitSpin === null &&
+                    fixedTargetMs !== null &&
+                    fixedTargetDayOffset !== null;
+                const isDark = isDarkTheme();
+
+                // Update physics when not actively dragging
+                if (!isDragging && orbitSpin === null && fixedTargetMs === null) {
+                    if (Math.abs(velocity) > 0.004) {
+                        targetDayOffset += velocity;
+                        velocity *= 0.90;
+                    } else if (velocity !== 0) {
+                        // Coasted to a stop: lock onto nearest whole day
+                        velocity = 0;
+                        targetDayOffset = Math.round(targetDayOffset);
+                    } else if (!isWheelScrolling && fixedTargetMs === null) {
+                        // Smoothly pull toward the target day (handles clicks, buttons, & post-drag rest)
+                        const nearestInt = Math.round(targetDayOffset);
+                        const distToSnap = nearestInt - targetDayOffset;
+                        if (Math.abs(distToSnap) > 0.0005 && Math.abs(distToSnap) < 0.5) {
+                            targetDayOffset += distToSnap * 0.16;
+                        }
+                    }
+                    dayOffset += (targetDayOffset - dayOffset) * 0.18;
+                }
+
+                // Smoothly interpolate focus mode visual blend
+                const targetFocus = isFocusMode ? 1 : 0;
+                focusTransition += (targetFocus - focusTransition) * 0.12;
+                if (Math.abs(targetFocus - focusTransition) < 0.001) {
+                    focusTransition = targetFocus;
+                }
+
+                // Clear canvas
+                ctx.clearRect(0, 0, width, height);
+
+                // 1. Parallax Deep-Space Starfield
+                const parallaxShift = dayOffset * 24;
+                for (let i = 0; i < stars.length; i++) {
+                    const s = stars[i];
+                    let sx = (s.x * width - parallaxShift * s.depth) % width;
+                    if (sx < 0) sx += width;
+                    const sy = s.y * height;
+
+                    const twinkle = 0.65 + 0.35 * Math.sin(timestamp * s.twinkleSpeed + s.twinkleOffset);
+                    ctx.fillStyle = isDark
+                        ? `rgba(226, 236, 255, ${s.alpha * twinkle})`
+                        : `rgba(100, 116, 139, ${Math.min(0.18, s.alpha * twinkle * 0.22)})`;
+                    ctx.beginPath();
+                    ctx.arc(sx, sy, s.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // 2. Curved Orbital Trajectory Arc & Precision Canvas Focal Ring
+                const centerX = width / 2;
+                const centerY = height * (0.43 + focusTransition * 0.07);
+                const baseRadius = Math.min(width * 0.17, height * 0.145, 98);
+                const itemSpacing = getOrbitalSpacing(width);
+                const centerMoonData = getMoonData(new Date(
+                    fixedDateSettled ? fixedTargetMs : nowMs + dayOffset * MS_PER_DAY
+                ));
+                const isCenterSupermoon = Boolean(centerMoonData.supermoon);
+                const centerPrimaryEvent = getPrimaryEphemerisEvent(centerMoonData);
+                const uiChromeAlpha = Math.max(0, 1 - focusTransition * 1.35);
+                const orbitGuideAlpha = 1 - focusTransition * 0.35;
+
+                if (orbitGuideAlpha > 0.01) {
+                    ctx.save();
+                    ctx.globalAlpha = orbitGuideAlpha;
+                    ctx.strokeStyle = isDark
+                        ? 'rgba(148, 163, 184, 0.10)'
+                        : 'rgba(100, 116, 139, 0.13)';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    for (let px = 0; px <= width; px += 24) {
+                        const normX = (px - centerX) / (width * 0.55);
+                        const arcY = centerY + Math.pow(normX, 2) * (height * 0.08);
+                        if (px === 0) ctx.moveTo(px, arcY);
+                        else ctx.lineTo(px, arcY);
+                    }
+                    ctx.stroke();
+
+                    // Concentric orbital focus ring rendered directly at exact (centerX, centerY)
+                    const ringRadius = baseRadius + 16;
+                    ctx.setLineDash([4, 6]);
+                    if (centerPrimaryEvent && centerPrimaryEvent.kind === 'eclipse') {
+                        ctx.strokeStyle = isDark ? 'rgba(251, 113, 133, 0.48)' : 'rgba(190, 24, 93, 0.38)';
+                    } else if (centerPrimaryEvent && centerPrimaryEvent.kind === 'perigee') {
+                        ctx.strokeStyle = isDark ? 'rgba(94, 234, 212, 0.44)' : 'rgba(13, 148, 136, 0.38)';
+                    } else if (centerPrimaryEvent && centerPrimaryEvent.kind === 'apogee') {
+                        ctx.strokeStyle = isDark ? 'rgba(147, 197, 253, 0.44)' : 'rgba(37, 99, 235, 0.36)';
+                    } else if (centerPrimaryEvent && centerPrimaryEvent.kind === 'new') {
+                        ctx.strokeStyle = isDark ? 'rgba(165, 180, 252, 0.44)' : 'rgba(109, 40, 217, 0.34)';
+                    } else if (isCenterSupermoon || (centerPrimaryEvent && centerPrimaryEvent.kind === 'full')) {
+                        ctx.strokeStyle = isDark ? 'rgba(252, 211, 77, 0.42)' : 'rgba(180, 83, 9, 0.36)';
+                    } else {
+                        ctx.strokeStyle = isDark ? 'rgba(200, 220, 255, 0.16)' : 'rgba(100, 116, 139, 0.20)';
+                    }
+                    ctx.lineWidth = 1.1;
+                    ctx.beginPath();
+                    ctx.arc(centerX, centerY, ringRadius, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // 3. Build Visible Moon Nodes Around Current `dayOffset`
+                const centerDayIndex = Math.round(dayOffset);
+                const visibleRange = Math.ceil((width / 2) / itemSpacing) + 2;
+                const moonNodes = [];
+
+                for (let d = centerDayIndex - visibleRange; d <= centerDayIndex + visibleRange; d++) {
+                    const relDays = d - dayOffset;
+                    const absDist = Math.abs(relDays);
+                    const x = centerX + relDays * itemSpacing;
+                    const normX = (x - centerX) / (width * 0.55);
+                    const y = centerY + Math.pow(normX, 2) * (height * 0.08);
+
+                    const scale = Math.max(0.34, Math.exp(-Math.pow(absDist * 0.55, 2)));
+                    const radius = baseRadius * scale;
+                    const baseOpacity = Math.max(0, 1 - Math.pow(absDist / (visibleRange + 0.4), 1.8));
+                    const opacity = baseOpacity;
+
+                    const nodeMs = fixedDateSettled
+                        ? fixedTargetMs + (d - fixedTargetDayOffset) * MS_PER_DAY
+                        : nowMs + d * MS_PER_DAY;
+                    const nodeDate = new Date(nodeMs);
+                    const moonData = getMoonData(nodeDate);
+
+                    moonNodes.push({
+                        dayIndex: d,
+                        absDist,
+                        x,
+                        y,
+                        radius,
+                        opacity,
+                        nodeDate,
+                        moonData
+                    });
+                }
+
+                // Sort back-to-front so center moon renders cleanly above flanking moons
+                moonNodes.sort((a, b) => b.absDist - a.absDist);
+
+                for (let i = 0; i < moonNodes.length; i++) {
+                    const node = moonNodes[i];
+                    const isCenter = node.absDist < 0.35;
+                    const isSuper = Boolean(node.moonData.supermoon);
+                    const primaryEvent = getPrimaryEphemerisEvent(node.moonData);
+
+                    drawMoon(ctx, node.x, node.y, node.radius, node.moonData.phase, node.opacity, isCenter, isSuper, isDark);
+
+                    if (primaryEvent && node.opacity > 0.05 && node.radius > 12) {
+                        ctx.save();
+                        ctx.globalAlpha = node.opacity * (isCenter ? 0.96 : 0.72);
+                        ctx.translate(node.x, node.y);
+                        let markerColor = isDark ? '#64748b' : '#777a80';
+                        if (primaryEvent.kind === 'eclipse') markerColor = isDark ? '#fb7185' : '#be185d';
+                        else if (primaryEvent.kind === 'supermoon' || primaryEvent.kind === 'full') markerColor = isDark ? '#fcd34d' : '#a94331';
+                        else if (primaryEvent.kind === 'perigee') markerColor = isDark ? '#5eead4' : '#0d9488';
+                        else if (primaryEvent.kind === 'apogee') markerColor = isDark ? '#93c5fd' : '#2563eb';
+                        else if (primaryEvent.kind === 'new') markerColor = isDark ? '#a5b4fc' : '#6d28d9';
+                        ctx.fillStyle = markerColor;
+                        ctx.beginPath();
+                        ctx.arc(0, -node.radius - (isCenter ? 11 : 8), isCenter ? 4 : 3, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+
+                    const labelAlpha = node.opacity * (isCenter ? 0.96 : 0.65) * uiChromeAlpha;
+                    if (labelAlpha > 0.04) {
+                        ctx.save();
+                        ctx.globalAlpha = labelAlpha;
+                        ctx.textAlign = 'center';
+
+                        const labelY = node.y + node.radius + (isCenter ? 22 : 15);
+                        let dayLabel = '';
+                        if (node.dayIndex === 0) {
+                            dayLabel = 'TODAY';
+                        } else {
+                            const diffYear = node.nodeDate.getFullYear() !== now.getFullYear();
+                            dayLabel = getNodeDateLabel(node.nodeDate, diffYear);
+                        }
+
+                        ctx.font = isCenter
+                            ? '600 11px -apple-system, BlinkMacSystemFont, sans-serif'
+                            : '500 10px -apple-system, BlinkMacSystemFont, sans-serif';
+                        if (primaryEvent && primaryEvent.kind === 'eclipse') {
+                            ctx.fillStyle = isDark ? '#fecdd3' : '#9f1239';
+                        } else if (primaryEvent && primaryEvent.kind === 'perigee') {
+                            ctx.fillStyle = isDark ? '#99f6e4' : '#176e63';
+                        } else if (primaryEvent && primaryEvent.kind === 'apogee') {
+                            ctx.fillStyle = isDark ? '#bfdbfe' : '#275ea8';
+                        } else if (primaryEvent && primaryEvent.kind === 'new') {
+                            ctx.fillStyle = isDark ? '#ddd6fe' : '#4c1d95';
+                        } else if (node.dayIndex === 0) {
+                            ctx.fillStyle = isDark ? '#6ee7b7' : '#25834b';
+                        } else if (isSuper || (primaryEvent && primaryEvent.kind === 'full')) {
+                            ctx.fillStyle = isDark ? '#fde68a' : '#a94331';
+                        } else {
+                            ctx.fillStyle = isDark ? '#cbd5e1' : '#55585d';
+                        }
+
+                        let markerPrefix = '';
+                        if (primaryEvent) {
+                            if (primaryEvent.kind === 'eclipse') markerPrefix = '!';
+                            else if (primaryEvent.kind === 'perigee') markerPrefix = 'P';
+                            else if (primaryEvent.kind === 'apogee') markerPrefix = 'A';
+                            else if (primaryEvent.kind === 'full') markerPrefix = 'F';
+                            else if (primaryEvent.kind === 'new') markerPrefix = 'N';
+                            else if (primaryEvent.kind === 'supermoon') markerPrefix = '*';
+                        } else if (isSuper) {
+                            markerPrefix = '*';
+                        }
+
+                        ctx.fillText(markerPrefix ? `${markerPrefix} ${dayLabel}` : dayLabel, node.x, labelY);
+
+                        if (node.radius > 20) {
+                            ctx.font = '500 9px "Google Sans", sans-serif';
+                            if (primaryEvent) {
+                                const exactUtc = primaryEvent.timestampMs
+                                    ? new Date(primaryEvent.timestampMs).toISOString().slice(11, 16)
+                                    : '';
+                                let eventLabel = '';
+                                if (primaryEvent.kind === 'eclipse') {
+                                    eventLabel = `${primaryEvent.eclipseType ? primaryEvent.eclipseType.toUpperCase() + ' ' : ''}ECLIPSE${exactUtc ? ' · ' + exactUtc + ' UTC' : ''}`;
+                                } else if (primaryEvent.kind === 'supermoon') {
+                                    eventLabel = 'SUPERMOON';
+                                } else if (primaryEvent.kind === 'perigee') {
+                                    eventLabel = `PERIGEE${primaryEvent.distanceText ? ' · ' + primaryEvent.distanceText : ''}`;
+                                } else if (primaryEvent.kind === 'apogee') {
+                                    eventLabel = `APOGEE${primaryEvent.distanceText ? ' · ' + primaryEvent.distanceText : ''}`;
+                                } else if (primaryEvent.kind === 'full') {
+                                    eventLabel = `FULL MOON${exactUtc ? ' · ' + exactUtc + ' UTC' : ''}`;
+                                } else if (primaryEvent.kind === 'new') {
+                                    eventLabel = `NEW MOON${exactUtc ? ' · ' + exactUtc + ' UTC' : ''}`;
+                                }
+                                ctx.fillStyle = primaryEvent.kind === 'eclipse'
+                                    ? (isDark ? '#fb7185' : '#be185d')
+                                    : primaryEvent.kind === 'perigee'
+                                        ? (isDark ? '#5eead4' : '#0d9488')
+                                        : primaryEvent.kind === 'apogee'
+                                            ? (isDark ? '#93c5fd' : '#2563eb')
+                                            : primaryEvent.kind === 'new'
+                                                ? (isDark ? '#a5b4fc' : '#6d28d9')
+                                                : (isDark ? '#fcd34d' : '#a94331');
+                                ctx.fillText(eventLabel, node.x, labelY + 13);
+                            } else if (!isCenter) {
+                                ctx.fillStyle = isSuper
+                                    ? (isDark ? '#fcd34d' : '#a94331')
+                                    : (isDark ? '#64748b' : '#777a80');
+                                ctx.fillText(`${Math.round(node.moonData.illumination * 100)}%`, node.x, labelY + 13);
+                            }
+                        }
+                        ctx.restore();
+                    }
+                }
+
+                // 4. Synchronize Bottom Telemetry HUD
+                if (timestamp - hudLastUpdatedAt >= 50) {
+                    updateLunarHUD(nowMs);
+                    hudLastUpdatedAt = timestamp;
+                }
+
+                animationFrameId = requestAnimationFrame(renderLoop);
+            }
+
+            // =========================================================================
+            // 6. BOOTSTRAP IMMEDIATELY
+            // =========================================================================
+            function init() {
+                generateLunarTexture();
+                initStars();
+                renderSupermoonList();
+                resizeCanvas();
+                updateTopLiveClock();
+                clockIntervalId = setInterval(updateTopLiveClock, 1000);
+                if (!document.hidden) {
+                    animationFrameId = requestAnimationFrame(renderLoop);
+                }
+            }
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) {
+                    if (animationFrameId !== null) {
+                        cancelAnimationFrame(animationFrameId);
+                    }
+                    animationFrameId = null;
+                    return;
+                }
+
+                updateTopLiveClock();
+                if (resizeFrameId !== null) {
+                    cancelAnimationFrame(resizeFrameId);
+                    resizeFrameId = null;
+                }
+                resizeCanvas();
+                if (animationFrameId === null) {
+                    animationFrameId = requestAnimationFrame(renderLoop);
+                }
+            });
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', init);
+            } else {
+                init();
+            }
+        })();
+    </script>
+</body>
+
+</html>
